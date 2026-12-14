@@ -281,6 +281,8 @@ th { color: var(--muted); font-weight: 600; font-size: .85rem; }
   table.stack td { border: 0; padding: .15rem 0; display: flex; gap: .6rem; }
   table.stack td[data-l]::before { content: attr(data-l); color: var(--muted); font-size: .85rem; min-width: 80px; }
 }
+.sec-h { color: var(--primary-strong); margin: 1rem 0 .2rem; font-size: 1.05rem; }
+.stat b.small-b { font-size: 1rem; text-transform: capitalize; }
 /* Séances */
 .week { display: grid; grid-template-columns: repeat(7, 1fr); gap: .3rem; margin: .4rem 0 .6rem; }
 .wd { text-align: center; padding: .5rem 0; border-radius: 10px; background: var(--surface-2); font-weight: 700; color: var(--muted); }

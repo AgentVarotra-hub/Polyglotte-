@@ -10,12 +10,12 @@ window.NC = (function () {
     profile: {
       name: '', birthYear: '', dialysisType: 'hd', days: [1, 3, 5], sessionTime: '08:00', sessionDuration: 240,
       dryWeight: '', residualUrine: 0, fluidLimit: 750, kLimit: 2500, pLimit: 1000, naLimit: 2300, proteinTarget: 1.2,
-      weightGainAlert: 2.5, accessType: 'fav', accessArm: 'gauche', bloodGroup: '', allergies: '', conditions: '',
+      weightGainAlert: 2.5, accessType: 'fav', accessArm: 'gauche', catheterSite: 'jugulaire droite', catheterTunnel: 'tunnelise', catheterDate: '', fistulaDate: '', sessionCost: '', bloodGroup: '', allergies: '', conditions: '',
       centreName: '', centrePhone: '', nephroName: '', nephroPhone: '', contactName: '', contactPhone: '', transplant: 'non'
     },
-    settings: { fontScale: 1, contrast: false, notif: false, countLiquidFoods: true, emergencyNumber: '15', euNumber: '112', containers: [30, 150, 200, 330] },
+    settings: { country: 'MG', fontScale: 1, contrast: false, notif: false, countLiquidFoods: true, emergencyNumber: '', euNumber: '', ambulanceNumber: '', containers: [30, 150, 200, 330] },
     fluids: [], meals: [], customFoods: [], meds: [], medLog: {}, sessions: [], exchanges: [], vitals: [], journal: [],
-    access: [], labs: [], labTargets: {}, appts: [], checklists: {}
+    access: [], labs: [], labTargets: {}, appts: [], checklists: {}, expenses: []
   });
 
   // ---------- Stockage ----------
@@ -29,8 +29,16 @@ window.NC = (function () {
       state = Object.assign(d, s);
       state.profile = Object.assign(defaults().profile, s.profile || {});
       state.settings = Object.assign(defaults().settings, s.settings || {});
+      migrate(s);
     } catch (e) { console.error(e); state = defaults(); }
     return state;
+  }
+  // Anciennes versions : pas de pays enregistré. On passe à Madagascar et on retire les numéros français par défaut.
+  function migrate(raw) {
+    if (!raw.settings || !raw.settings.country) {
+      state.settings.country = 'MG';
+      if (state.settings.emergencyNumber === '15' && state.settings.euNumber === '112') { state.settings.emergencyNumber = ''; state.settings.euNumber = ''; }
+    }
   }
   function save() {
     try { localStorage.setItem(KEY, JSON.stringify(state)); }
@@ -65,6 +73,11 @@ window.NC = (function () {
 
   // ---------- Logique médicale ----------
   const P = () => state.profile;
+  const region = () => (window.NC_DATA.regions[state.settings.country] || window.NC_DATA.regions.XX);
+  const hasCatheter = () => ['kt', 'kt_fav'].includes(P().accessType);
+  const hasFistula = () => ['fav', 'pontage', 'kt_fav'].includes(P().accessType);
+  const money = (n) => n == null || isNaN(n) ? '—' : Number(n).toLocaleString('fr-FR', { maximumFractionDigits: 0 }) + (region().currency ? ' ' + region().currency : '');
+  const daysSince = (k) => k ? Math.floor((Date.now() - fromKey(k)) / DAY) : null;
   const isHD = () => P().dialysisType !== 'dp';
   function isDialysisDay(date) {
     if (!isHD()) return true;
@@ -259,7 +272,7 @@ window.NC = (function () {
   function barsChart(items, max, o = {}) {
     // items [{label, value, cls}]
     const top = Math.max(max || 0, ...items.map((i) => i.value), 1);
-    return `<div class="bars" role="img" aria-label="${esc(o.title || '')}">${items.map((i) => `<div class="bar-col ${i.cls || ''}"><span class="bar-val">${i.value ? fmt(i.value) : ''}</span><div class="bar-track"><div class="bar-fill" style="height:${(i.value / top) * 100}%"></div>${max ? `<div class="bar-limit" style="bottom:${(max / top) * 100}%"></div>` : ''}</div><span class="bar-lbl">${esc(i.label)}</span></div>`).join('')}</div>`;
+    return `<div class="bars" style="grid-template-columns:repeat(${items.length},1fr)" role="img" aria-label="${esc(o.title || '')}">${items.map((i) => `<div class="bar-col ${i.cls || ''}"><span class="bar-val">${i.value ? fmt(i.value) : ''}</span><div class="bar-track"><div class="bar-fill" style="height:${(i.value / top) * 100}%"></div>${max ? `<div class="bar-limit" style="bottom:${(max / top) * 100}%"></div>` : ''}</div><span class="bar-lbl">${esc(i.label)}</span></div>`).join('')}</div>`;
   }
 
   // ---------- Notifications et rappels ----------
@@ -285,7 +298,7 @@ window.NC = (function () {
     });
     const ns = nextSession(now);
     if (ns && ns - now < 3600000) notify('sess-' + dkey(ns), '🏥 Séance de dialyse à ' + hm(ns), 'Pensez à vous peser et à laver le bras de votre fistule.');
-    if (P().accessType === 'fav' && t >= '20:00' && !state.access.some((a) => a.date === k)) notify('fav-' + k, '✋ Contrôle de la fistule', 'Avez-vous vérifié le frémissement aujourd\'hui ?');
+    if ((hasFistula() || hasCatheter()) && t >= '20:00' && !state.access.some((a) => a.date === k)) notify('acc-' + k, hasCatheter() ? '🩹 Contrôle du cathéter' : '✋ Contrôle de la fistule', hasCatheter() ? 'Pansement sec ? Température prise ?' : 'Avez-vous vérifié le frémissement aujourd\'hui ?');
     state.appts.forEach((a) => { const d = new Date(a.ts); if (d > now && d - now < 2 * 3600000) notify('appt-' + a.id, '📅 ' + a.title, 'à ' + hm(d) + (a.place ? ' · ' + a.place : '')); });
     const f = fluidsOn(k), lim = fluidLimit();
     if (f >= lim) notify('fluid100-' + k, '💧 Limite hydrique atteinte', 'Vous avez bu ' + fmt(f) + ' ml sur ' + fmt(lim) + ' ml.');
@@ -295,6 +308,7 @@ window.NC = (function () {
   return {
     load, save, reset, replace, get state() { return state; }, defaults, DAY,
     esc, uid, pad, dkey, today, fromKey, hm, num, fmt, fmtDate, fmtLong, onDay, sum, DAYS, DAYS_S, nowLocalInput,
+    region, hasCatheter, hasFistula, money, daysSince,
     isHD, isDialysisDay, nextSession, fluidLimit, fluidsOn, nutrientsOn, sessionEnd, sortedSessions, lastPostWeight, latestWeight, interdialyticGain, gainThreshold,
     medsForDay, taken, adherence, labTarget, labStatus, latestLab,
     toast, modal, confirmDlg, download, ring, bar, lineChart, barsChart, notify, checkReminders

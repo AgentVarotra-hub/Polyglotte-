@@ -18,6 +18,8 @@ L'analyse détaillée des besoins se trouve dans [BESOINS.md](BESOINS.md).
 - **Voyager**, **Démarches et soutien**, **Comprendre** (fiches pratiques).
 - **Rapport** imprimable pour le néphrologue, sur 30 ou 90 jours.
 - **Accessibilité** : texte jusqu'à 150 %, contraste élevé, mode sombre automatique, grandes zones tactiles.
+- **Madagascar** (pays par défaut) : cuisine malgache, dépenses en ariary, démarches locales, numéros d'urgence à renseigner. France et autres pays disponibles.
+- **Cathéter** : contrôle quotidien (température, pansement), alertes en cas de fièvre ou de saignement, règles selon l'emplacement, suivi de la maturation de la fistule.
 - **Confidentialité** : données stockées uniquement sur l'appareil ; sauvegarde et restauration par fichier.
 
 ## Lancer l'application

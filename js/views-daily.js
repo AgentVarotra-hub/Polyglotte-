@@ -64,7 +64,8 @@ window.NCA = window.NCA || {};
         const msgs = [];
         if (v.sys >= 180 || v.dia >= 110) msgs.push('Tension très élevée : reposez-vous 15 min et reprenez-la. Si elle reste élevée avec maux de tête ou troubles visuels, appelez le 15.');
         if (v.sys != null && v.sys < 90) msgs.push('Tension basse : allongez-vous, jambes surélevées.');
-        if (v.temp >= 38) msgs.push('Fièvre : contactez votre centre de dialyse, surtout si vous avez un cathéter.');
+        if (v.temp >= 38 && N.hasCatheter()) { A.urgentCatheter('⚠️ Fièvre avec un cathéter', '<b>Fièvre avec un cathéter = risque d\'infection grave du sang.</b> Appelez votre centre de dialyse maintenant ou allez aux urgences de l\'hôpital.'); }
+        else if (v.temp >= 38) msgs.push('Fièvre : contactez votre centre de dialyse.');
         if (v.gly != null && v.gly < 0.7) msgs.push('Hypoglycémie : prenez 15 g de sucre (3 morceaux) et recontrôlez dans 15 min.');
         const g = N.interdialyticGain();
         if (v.weight != null && g && g.gain > N.gainThreshold()) msgs.push(`Prise de poids de ${N.fmt(g.gain, 1)} kg depuis la dernière séance : réduisez les boissons et le sel.`);
@@ -74,31 +75,53 @@ window.NCA = window.NCA || {};
     });
   };
 
+  A.urgentCatheter = function (title, msg) {
+    const p = S().profile, st = S().settings;
+    setTimeout(() => N.modal(title, `<p class="alert danger"><span>⛔</span><span>${msg}</span></p>
+      ${p.centrePhone ? `<a class="btn danger block big" href="tel:${e(p.centrePhone)}">📞 Appeler ${e(p.centreName || 'mon centre')} · ${e(p.centrePhone)}</a>` : '<p class="hint">Ajoutez le numéro de votre centre dans Paramètres pour l\'appeler en un toucher.</p>'}
+      ${st.emergencyNumber ? `<a class="btn ghost block" href="tel:${e(st.emergencyNumber)}">📞 ${e(N.region().emergencyLabel)} · ${e(st.emergencyNumber)}</a>` : ''}`, { noFooter: true }), 60);
+  };
+
   A.openAccessCheck = function (after) {
     const p = S().profile;
-    const isFav = p.accessType === 'fav' || p.accessType === 'pontage';
-    const signs = isFav ? ['Rougeur', 'Chaleur', 'Douleur', 'Gonflement', 'Écoulement / pus', 'Saignement', 'Bras ou main froids / engourdis']
-      : p.accessType === 'kt' ? ['Pansement mouillé ou décollé', 'Rougeur', 'Douleur', 'Écoulement', 'Fièvre / frissons']
-        : ['Orifice rouge', 'Douleur', 'Écoulement', 'Croûte', 'Liquide de dialyse trouble'];
-    N.modal('Contrôle de l\'abord', `
-      ${isFav ? `<fieldset class="big-choice"><legend>Sentez-vous le frémissement (« thrill ») en posant les doigts sur la fistule ?</legend>
+    const fav = N.hasFistula(), kt = N.hasCatheter(), dp = p.accessType === 'dp';
+    const favSigns = ['Rougeur', 'Chaleur', 'Douleur', 'Gonflement', 'Écoulement / pus', 'Saignement', 'Main froide ou engourdie'];
+    const ktSigns = ['Rougeur autour du cathéter', 'Douleur', 'Écoulement / pus', 'Frissons', 'Cathéter qui a bougé', 'Saignement', 'Gonflement du cou, du bras ou de la jambe'];
+    const dpSigns = ['Orifice rouge', 'Douleur', 'Écoulement', 'Croûte', 'Liquide de dialyse trouble'];
+    const chips = (name, list) => `<div class="chips-check">${list.map((x) => `<label class="chip-check"><input type="checkbox" name="${name}" value="${e(x)}"><span>${e(x)}</span></label>`).join('')}</div>`;
+    N.modal(kt && fav ? 'Contrôle : cathéter et fistule' : kt ? 'Contrôle du cathéter' : dp ? 'Contrôle de l\'orifice' : 'Contrôle de la fistule', `
+      ${kt ? `<h3 class="sec-h">🩹 Cathéter${p.catheterSite ? ' · ' + e(p.catheterSite) : ''}</h3>
+        <label>Température (°C)<input name="temp" inputmode="decimal" placeholder="ex. 36,8"></label>
+        <fieldset class="big-choice"><legend>État du pansement</legend>
+          <label class="choice ok"><input type="radio" name="dressing" value="ok" required> Propre, sec et bien collé</label>
+          <label class="choice warn"><input type="radio" name="dressing" value="mouillé"> Mouillé</label>
+          <label class="choice warn"><input type="radio" name="dressing" value="décollé"> Décollé</label>
+          <label class="choice warn"><input type="radio" name="dressing" value="taché"> Taché (sang ou écoulement)</label></fieldset>
+        <fieldset><legend>Signes autour du cathéter</legend>${chips('ktSigns', ktSigns)}</fieldset>` : ''}
+      ${fav ? `<h3 class="sec-h">✋ Fistule${p.accessType === 'kt_fav' ? ' (en maturation)' : ''} · bras ${e(p.accessArm)}</h3>
+        <fieldset class="big-choice"><legend>Sentez-vous le frémissement (« thrill ») en posant les doigts sur la fistule ?</legend>
         <label class="choice ok"><input type="radio" name="thrill" value="yes" required> Oui, je le sens</label>
-        <label class="choice danger"><input type="radio" name="thrill" value="no"> Non / je ne suis pas sûr(e)</label></fieldset>` : ''}
-      <fieldset><legend>Signes observés aujourd'hui</legend><div class="chips-check">
-        ${signs.map((s) => `<label class="chip-check"><input type="checkbox" name="signs" value="${e(s)}"><span>${e(s)}</span></label>`).join('')}
-      </div></fieldset>
+        <label class="choice danger"><input type="radio" name="thrill" value="no"> Non / je ne suis pas sûr(e)</label></fieldset>
+        <fieldset><legend>Signes sur la fistule</legend>${chips('favSigns', favSigns)}</fieldset>` : ''}
+      ${dp ? `<fieldset><legend>Signes observés</legend>${chips('dpSigns', dpSigns)}</fieldset>` : ''}
       <label>Note<input name="note" placeholder="facultatif"></label>`, {
       onSubmit(d) {
-        if (isFav && !d.thrill) { N.toast('Indiquez si vous sentez le frémissement.', 'warn'); return false; }
-        const signsArr = [].concat(d.signs || []);
-        const rec = { id: N.uid(), date: N.today(), ts: Date.now(), thrill: isFav ? d.thrill === 'yes' : null, signs: signsArr, note: d.note || '' };
-        S().access = S().access.filter((a) => a.date !== rec.date);
-        S().access.push(rec); N.save();
-        if (isFav && !rec.thrill) {
-          setTimeout(() => N.modal('⚠️ Urgence fistule', `<p class="alert danger"><b>Une fistule sans frémissement peut être bouchée.</b> Appelez votre centre de dialyse <b>immédiatement</b>, même la nuit ou le week-end. Plus la prise en charge est rapide, plus la fistule a de chances d'être sauvée.</p>
-            ${p.centrePhone ? `<a class="btn danger block big" href="tel:${e(p.centrePhone)}">📞 Appeler ${e(p.centreName || 'mon centre')}</a>` : ''}
-            <a class="btn ghost block" href="tel:${e(S().settings.emergencyNumber)}">📞 Appeler le ${e(S().settings.emergencyNumber)}</a>`, { noFooter: true }), 50);
-        } else if (signsArr.length) N.toast('Signes notés : parlez-en à l\'équipe lors de votre prochaine séance, ou appelez le centre si ça s\'aggrave.', 'warn');
+        if (fav && !d.thrill) { N.toast('Indiquez si vous sentez le frémissement.', 'warn'); return false; }
+        if (kt && !d.dressing) { N.toast('Indiquez l\'état du pansement.', 'warn'); return false; }
+        const temp = N.num(d.temp);
+        const signs = [].concat(d.favSigns || [], d.ktSigns || [], d.dpSigns || []);
+        if (kt && d.dressing !== 'ok') signs.push('Pansement ' + d.dressing);
+        const rec = { id: N.uid(), date: N.today(), ts: Date.now(), thrill: fav ? d.thrill === 'yes' : null, signs, note: d.note || '' };
+        if (kt) { rec.temp = temp; rec.dressing = d.dressing; }
+        S().access = S().access.filter((x) => x.date !== rec.date);
+        S().access.push(rec);
+        if (temp != null) S().vitals.push({ id: N.uid(), ts: rec.ts, temp });
+        N.save();
+        const ktSet = [].concat(d.ktSigns || []);
+        if (kt && ((temp != null && temp >= 38) || ktSet.includes('Frissons'))) A.urgentCatheter('⚠️ Fièvre avec un cathéter', '<b>Fièvre ou frissons avec un cathéter = risque d\'infection grave du sang.</b> Appelez votre centre de dialyse <b>maintenant</b> ou allez aux urgences de l\'hôpital, même la nuit. Ne prenez pas d\'antibiotique de vous-même.');
+        else if (kt && (ktSet.includes('Saignement') || ktSet.includes('Cathéter qui a bougé'))) A.urgentCatheter('⚠️ Cathéter', 'Si le cathéter saigne ou est sorti : allongez-vous, <b>appuyez fermement</b> avec une compresse propre, et faites-vous conduire à l\'hôpital. S\'il a seulement bougé, ne le repoussez pas : appelez le centre aujourd\'hui.');
+        else if (fav && !rec.thrill) A.urgentCatheter('⚠️ Urgence fistule', '<b>Une fistule sans frémissement peut être bouchée.</b> Appelez votre centre de dialyse <b>immédiatement</b>, même la nuit ou le week-end. Plus la prise en charge est rapide, plus elle a de chances d\'être sauvée.');
+        else if (signs.length) N.toast(kt && d.dressing !== 'ok' ? 'Pansement à refaire au centre aujourd\'hui : couvrez-le d\'une compresse propre en attendant.' : 'Signes notés : parlez-en à l\'équipe, ou appelez le centre si ça s\'aggrave.', 'warn');
         else N.toast('Contrôle enregistré : tout va bien 👍', 'ok');
         after && after();
       }
@@ -136,10 +159,11 @@ window.NCA = window.NCA || {};
     const s = S(), p = s.profile, k = N.today(), now = new Date(), out = [];
     if (!N.num(p.dryWeight)) out.push({ lvl: 'info', t: 'Renseignez votre poids sec (poids cible) dans les paramètres.', go: '#/parametres' });
     const acc = s.access.find((a) => a.date === k);
-    if ((p.accessType === 'fav' || p.accessType === 'pontage')) {
-      if (acc && acc.thrill === false) out.push({ lvl: 'danger', t: 'Pas de frémissement signalé sur la fistule : appelez votre centre immédiatement.', go: '#/urgence' });
-      else if (!acc) out.push({ lvl: 'warn', t: 'Contrôle quotidien de la fistule à faire.', act: 'access' });
-    }
+    if (N.hasFistula() && acc && acc.thrill === false) out.push({ lvl: 'danger', t: 'Pas de frémissement signalé sur la fistule : appelez votre centre immédiatement.', go: '#/urgence' });
+    if (N.hasCatheter() && acc && acc.temp != null && acc.temp >= 38) out.push({ lvl: 'danger', t: `Fièvre (${N.fmt(acc.temp, 1)} °C) avec un cathéter : appelez votre centre maintenant.`, go: '#/urgence' });
+    if (N.hasCatheter() && acc && acc.dressing && acc.dressing !== 'ok') out.push({ lvl: 'warn', t: `Pansement du cathéter ${acc.dressing} : à faire refaire au centre aujourd'hui.`, go: '#/acces' });
+    if ((N.hasFistula() || N.hasCatheter()) && !acc) out.push({ lvl: 'warn', t: N.hasCatheter() ? (N.hasFistula() ? 'Contrôle du jour à faire : cathéter (pansement, température) et fistule.' : 'Contrôle du cathéter à faire : pansement et température.') : 'Contrôle quotidien de la fistule à faire.', act: 'access' });
+    if (!s.settings.emergencyNumber && !p.centrePhone) out.push({ lvl: 'info', t: 'Ajoutez le numéro de votre centre de dialyse et celui des urgences.', go: '#/parametres' });
     const g = N.interdialyticGain();
     if (g && g.gain > N.gainThreshold()) out.push({ lvl: g.gain > N.gainThreshold() * 1.3 ? 'danger' : 'warn', t: `Prise de poids de ${N.fmt(g.gain, 1)} kg depuis la dernière séance (seuil ${N.fmt(N.gainThreshold(), 1)} kg).`, go: '#/eau' });
     const f = N.fluidsOn(k), lim = N.fluidLimit();
@@ -218,7 +242,7 @@ window.NCA = window.NCA || {};
       const left = meds.filter((x) => !N.taken(k, x.slot));
       const protTarget = dw ? Math.round(dw * (N.num(p.proteinTarget) || 1.2)) : null;
       const hour = now.getHours();
-      const hello = hour < 5 ? 'Bonne nuit' : hour < 18 ? 'Bonjour' : 'Bonsoir';
+      const hello = S().settings.country === 'MG' ? 'Manao ahoana' : hour < 5 ? 'Bonne nuit' : hour < 18 ? 'Bonjour' : 'Bonsoir';
       return `
       <section class="hero">
         <p class="hero-date">${e(N.fmtLong(now))}</p>
@@ -260,10 +284,10 @@ window.NCA = window.NCA || {};
         <h2 class="sr-only">Actions rapides</h2>
         <div class="tiles">
           <button class="tile" data-act="session"><span>🏥</span>${N.isHD() ? 'Noter ma séance' : 'Noter un échange'}</button>
-          <button class="tile" data-act="access"><span>✋</span>Contrôler mon abord</button>
+          <button class="tile" data-act="access"><span>${N.hasCatheter() ? '🩹' : '✋'}</span>${N.hasCatheter() ? 'Contrôler mon cathéter' : 'Contrôler ma fistule'}</button>
           <button class="tile" data-act="journal"><span>📝</span>Mon ressenti</button>
           <a class="tile" href="#/analyses"><span>🧪</span>Mes analyses</a>
-          <a class="tile" href="#/rdv"><span>📅</span>Rendez-vous</a>
+          <a class="tile" href="#/depenses"><span>💰</span>Dépenses</a>
           <a class="tile danger" href="#/urgence"><span>🚑</span>Urgence</a>
         </div>
       </section>`;
@@ -305,6 +329,7 @@ window.NCA = window.NCA || {};
           <h2>7 derniers jours</h2>
           ${N.barsChart(days, lim, { title: 'Boissons des 7 derniers jours en ml, limite ' + lim + ' ml' })}
           <p class="hint">La ligne pointillée représente votre limite.</p>
+          ${N.isHD() && S().profile.days.length && S().profile.days.length < 3 ? '<p class="alert warn"><span>⚠️</span><span>Avec <b>2 séances par semaine</b>, l\'eau s\'accumule plus longtemps : respectez votre limite encore plus strictement, surtout avant la plus longue période sans dialyse.</span></p>' : ''}
           ${g ? `<p>Prise de poids depuis la dernière séance : <b class="${g.gain > N.gainThreshold() ? 'txt-danger' : ''}">${g.gain > 0 ? '+' : ''}${N.fmt(g.gain, 1)} kg</b> (seuil ${N.fmt(N.gainThreshold(), 1)} kg).</p>` : ''}
         </section>
         <section class="card tip-card">

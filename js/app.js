@@ -3,7 +3,7 @@
 window.NCApp = (function () {
   const N = NC, V = NCV, A = NCA;
   const NAV = [['accueil', '#/', '🏠', 'Accueil'], ['eau', '#/eau', '💧', 'Boissons'], ['repas', '#/repas', '🍽️', 'Repas'], ['traitements', '#/traitements', '💊', 'Traitements'], ['plus', '#/plus', '☰', 'Plus']];
-  const SUB = ['seances', 'acces', 'analyses', 'suivi', 'rdv', 'urgence', 'voyage', 'demarches', 'apprendre', 'rapport', 'parametres'];
+  const SUB = ['seances', 'acces', 'analyses', 'suivi', 'rdv', 'depenses', 'urgence', 'voyage', 'demarches', 'apprendre', 'rapport', 'parametres'];
 
   function current() {
     const h = (location.hash || '#/').replace(/^#\/?/, '').split('?')[0];

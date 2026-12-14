@@ -23,7 +23,9 @@
       </div>
       <fieldset><legend>Incidents pendant ou après la séance</legend><div class="chips-check">
         ${D.sessionIncidents.map((s) => `<label class="chip-check"><input type="checkbox" name="incidents" value="${e(s)}" ${inc.includes(s) ? 'checked' : ''}><span>${e(s)}</span></label>`).join('')}</div></fieldset>
-      <label>Note<textarea name="note" rows="2">${e(x.note || '')}</textarea></label>`, {
+      <label>Note<textarea name="note" rows="2">${e(x.note || '')}</textarea></label>
+      ${!existing ? `<div class="grid2"><label>Coût de la séance<input name="cost" inputmode="numeric" value="${e(p.sessionCost || '')}" placeholder="facultatif"></label>
+      <label class="check-line"><input type="checkbox" name="addCost" ${p.sessionCost ? 'checked' : ''}> Ajouter aux dépenses</label></div>` : ''}`, {
       noAutofocus: true,
       extra: existing ? '<button type="button" class="btn ghost danger-txt" id="del-sess">Supprimer</button>' : '',
       onOpen(dlg) { const b = dlg.querySelector('#del-sess'); if (b) b.addEventListener('click', () => { dlg.close(); S().sessions = S().sessions.filter((s) => s.id !== x.id); N.save(); after && after(); }); },
@@ -31,6 +33,7 @@
         const rec = { id: x.id || N.uid(), date: d.date, time: d.time, incidents: [].concat(d.incidents || []), note: d.note };
         ['weightPre', 'weightPost', 'bpPreS', 'bpPreD', 'bpPostS', 'bpPostD', 'duration', 'ktv'].forEach((k) => { rec[k] = N.num(d[k]); });
         if (existing) Object.assign(existing, rec); else S().sessions.push(rec);
+        if (!existing && d.addCost && N.num(d.cost) > 0) S().expenses.push({ id: N.uid(), date: rec.date, cat: 'Séance de dialyse', amount: N.num(d.cost), note: '', sessionId: rec.id });
         N.save();
         const dw = N.num(p.dryWeight);
         if (rec.weightPost != null && dw && rec.weightPost - dw > 1) N.toast(`Poids de fin de séance supérieur de ${N.fmt(rec.weightPost - dw, 1)} kg à votre poids sec : parlez-en à l'équipe.`, 'warn');
@@ -98,6 +101,7 @@
           ${ns ? `<p class="muted">Prochaine : ${e(N.fmtLong(ns))} à ${N.hm(ns)}</p>` : ''}
           <details><summary>Checklist avant de partir en séance</summary><ul class="checklist-simple">
             <li>Me peser (mêmes vêtements)</li><li>Laver le bras de la fistule à l'eau et au savon</li><li>Prendre ou non mes médicaments selon la consigne (antihypertenseurs)</li><li>Emporter : liste des traitements, collation autorisée, gilet, lecture</li><li>Noter mes questions pour l'équipe</li></ul></details>
+          ${p.days.length && p.days.length < 3 ? '<p class="alert warn"><span>⚠️</span><span><b>2 séances par semaine</b> au lieu de 3 : l\'eau, le sel et le potassium s\'accumulent davantage. Les restrictions doivent être plus strictes, et parlez-en à votre néphrologue (aides possibles, adaptation du traitement).</span></p>' : ''}
           <button class="btn primary block" data-act="session">＋ Noter une séance</button>
         </section>
         <section class="card">
@@ -134,41 +138,61 @@
     title: 'Mon abord',
     render() {
       const s = S(), p = s.profile, arm = p.accessArm || 'gauche', k = N.today();
+      const fav = N.hasFistula(), kt = N.hasCatheter();
       const todayC = s.access.find((a) => a.date === k);
       const days = [];
-      for (let i = 13; i >= 0; i--) { const d = N.dkey(Date.now() - i * N.DAY); const c = s.access.find((a) => a.date === d); days.push({ d, c }); }
-      const typeLbl = { fav: 'Fistule artério-veineuse', pontage: 'Pontage (prothèse)', kt: 'Cathéter central', dp: 'Cathéter de dialyse péritonéale' }[p.accessType] || 'Abord';
-      const rules = (p.accessType === 'fav' || p.accessType === 'pontage') ? [
+      for (let i = 13; i >= 0; i--) { const d = N.dkey(Date.now() - i * N.DAY); days.push({ d, c: s.access.find((a) => a.date === d) }); }
+      const bad = (c) => c.thrill === false || (c.temp != null && c.temp >= 38);
+      const typeLbl = { fav: 'Fistule artério-veineuse', pontage: 'Pontage (prothèse)', kt: 'Cathéter de dialyse', kt_fav: 'Cathéter + fistule en maturation', dp: 'Cathéter de dialyse péritonéale' }[p.accessType] || 'Abord';
+      const temps = s.access.filter((a) => a.temp != null && Date.now() - a.ts < 30 * N.DAY).map((a) => ({ x: a.ts, y: a.temp }));
+      const ktAge = N.daysSince(p.catheterDate), favAge = N.daysSince(p.fistulaDate);
+      const site = (p.catheterSite || '').toLowerCase();
+      const favRules = [
         `Sur le bras <b>${e(arm)}</b> : jamais de prise de tension, de prise de sang ni de perfusion.`,
         'Vérifiez le frémissement matin et soir, en posant la main dessus.',
         'Pas de montre, bracelet, manche serrée ni sac porté au pli du coude de ce bras.',
         'Ne dormez pas sur ce bras ; ne portez pas de charges lourdes de ce côté.',
-        'Lavez le bras à l\'eau et au savon avant chaque séance ; pas de crème sur les points de ponction juste avant.',
-        'Après la séance, retirez les pansements compressifs selon la consigne. En cas de saignement : compression ferme 10 minutes.',
-        'Prévenez chaque soignant : affichez la carte médicale de l\'application.'
-      ] : p.accessType === 'kt' ? [
-        'Le pansement doit rester sec, propre et bien collé : pas de bain, pas de piscine, douche protégée selon la consigne.',
-        'Ne touchez jamais les bouchons du cathéter ; il n\'est manipulé que par l\'équipe.',
-        '<b>Fièvre ou frissons = appel immédiat</b> du centre (risque d\'infection du sang).',
-        'Si le cathéter se déplace ou saigne : comprimez et appelez.'
-      ] : [
-        'Soin quotidien de l\'orifice de sortie selon le protocole, mains lavées.',
-        'Fixez bien le cathéter pour éviter les tractions.',
-        'Rougeur, douleur, écoulement ou croûte : prévenez le centre.',
-        '<b>Liquide trouble ou douleur du ventre = urgence</b>.'
+        'Lavez le bras à l\'eau et au savon avant chaque séance.',
+        'Après la séance, retirez les pansements compressifs selon la consigne. En cas de saignement : compression ferme 10 minutes.'
       ];
+      const ktRules = [
+        '<b>Pansement toujours sec, propre et collé</b> : pas de bain, rivière, mer ni piscine ; toilette au gant en protégeant le pansement.',
+        'Ne touchez jamais les bouchons et ne laissez personne d\'autre que l\'équipe de dialyse utiliser le cathéter (ni perfusion, ni prise de sang).',
+        '<b>Température chaque jour</b> et à chaque frisson : 38 °C ou plus = appel immédiat du centre.',
+        'Lavez-vous les mains avant de toucher la zone ; pas d\'objet pointu ni de ciseaux à proximité.',
+        site.includes('fémoral') ? 'Cathéter à l\'aine : évitez de plier fortement la hanche, de rester longtemps assis par terre ou accroupi ; toilette intime soigneuse, d\'avant en arrière.' : 'Cathéter au cou ou au thorax : pas de collier ni de bandoulière de ce côté ; enfilez les vêtements doucement.',
+        'Gardez toujours une compresse propre sur vous : si le cathéter saigne ou sort, appuyez fort et allez à l\'hôpital.',
+        'Un cathéter est en principe provisoire : demandez quand la fistule pourra être créée ou utilisée.'
+      ];
+      const dpRules = ['Soin quotidien de l\'orifice de sortie selon le protocole, mains lavées.', 'Fixez bien le cathéter pour éviter les tractions.', 'Rougeur, douleur, écoulement ou croûte : prévenez le centre.', '<b>Liquide trouble ou douleur du ventre = urgence</b>.'];
+      const status = todayC ? (bad(todayC) ? '⛔ Problème signalé aujourd\'hui' : todayC.signs.length ? '⚠️ Contrôle fait, signe à surveiller' : '✓ Contrôle fait aujourd\'hui') : '';
       return `<div class="cards">
-        <section class="card ${todayC ? (todayC.thrill === false ? 'bad-card' : 'ok-card') : ''}">
-          <h2>${e(typeLbl)}${p.accessType === 'fav' || p.accessType === 'pontage' ? ' · bras ' + e(arm) : ''}</h2>
-          ${todayC ? `<p class="big-num">${todayC.thrill === false ? '⛔ Pas de frémissement signalé' : '✓ Contrôle fait aujourd\'hui'}</p>${todayC.signs.length ? `<p>Signes : ${todayC.signs.map((x) => `<span class="tag warn">${e(x)}</span>`).join(' ')}</p>` : ''}` : '<p class="lead">Le contrôle d\'aujourd\'hui n\'est pas encore fait.</p>'}
-          <button class="btn primary block big" data-act="access">✋ ${todayC ? 'Refaire' : 'Faire'} le contrôle</button>
-          ${p.accessType === 'fav' || p.accessType === 'pontage' ? '<p class="hint"><b>Comment ?</b> Posez à plat 2 ou 3 doigts sur la fistule : vous devez sentir une vibration continue, comme un ronronnement. Vous pouvez aussi l\'écouter en approchant l\'oreille ou un téléphone.</p>' : ''}
+        <section class="card ${todayC ? (bad(todayC) ? 'bad-card' : 'ok-card') : ''}">
+          <h2>${e(typeLbl)}</h2>
+          ${todayC ? `<p class="big-num">${status}</p>
+            <div class="tags">${todayC.temp != null ? `<span class="tag ${todayC.temp >= 38 ? 'danger' : 'ok'}">🌡️ ${N.fmt(todayC.temp, 1)} °C</span>` : ''}${todayC.thrill != null ? `<span class="tag ${todayC.thrill ? 'ok' : 'danger'}">Frémissement : ${todayC.thrill ? 'oui' : 'non'}</span>` : ''}${todayC.signs.map((x) => `<span class="tag warn">${e(x)}</span>`).join('')}</div>` : `<p class="lead">Le contrôle d'aujourd'hui n'est pas encore fait.</p>`}
+          <button class="btn primary block big" data-act="access">${kt ? '🩹' : '✋'} ${todayC ? 'Refaire' : 'Faire'} le contrôle</button>
         </section>
+        ${kt ? `<section class="card"><h2>🩹 Mon cathéter</h2>
+          <div class="stats">
+            <div class="stat"><span>Emplacement</span><b class="small-b">${e(p.catheterSite || '—')}</b><small>${p.catheterTunnel === 'tunnelise' ? 'tunnélisé (longue durée)' : p.catheterTunnel === 'non' ? 'non tunnélisé (courte durée)' : ''}</small></div>
+            <div class="stat ${p.catheterTunnel === 'non' && ktAge > 21 ? 'bad' : ''}"><span>Posé depuis</span><b>${ktAge != null ? ktAge + ' j' : '—'}</b><small>${p.catheterDate ? N.fmtDate(p.catheterDate) : 'date à renseigner'}</small></div>
+          </div>
+          ${p.catheterTunnel === 'non' && ktAge > 21 ? '<p class="alert warn"><span>⚠️</span><span>Un cathéter non tunnélisé est prévu pour une courte durée. Demandez à votre néphrologue la suite prévue (fistule, cathéter tunnélisé).</span></p>' : ''}
+          <h3>Température (30 jours)</h3>${N.lineChart([{ label: 'Température', points: temps }], { unit: '°C', refLine: { y: 38, label: 'Fièvre 38 °C' }, title: 'Température' })}
+        </section>` : ''}
+        ${p.accessType === 'kt_fav' ? `<section class="card"><h2>🌱 Fistule en maturation · bras ${e(arm)}</h2>
+          <div class="stats"><div class="stat"><span>Créée depuis</span><b>${favAge != null ? Math.floor(favAge / 7) + ' sem.' : '—'}</b><small>${p.fistulaDate ? N.fmtDate(p.fistulaDate) : 'date à renseigner'}</small></div></div>
+          <ul class="rules"><li>Une fistule est souvent utilisable après 6 à 8 semaines : c'est l'équipe qui décide.</li><li>Faites les exercices conseillés (serrer une balle souple ou une serviette roulée plusieurs fois par jour).</li><li>Protégez déjà ce bras : ni tension, ni prise de sang, ni montre serrée.</li><li>Pas de frémissement = appel immédiat du centre.</li></ul></section>` : ''}
         <section class="card"><h2>14 derniers jours</h2>
-          <div class="cal">${days.map((x) => `<div class="cal-d ${x.c ? (x.c.thrill === false ? 'bad' : x.c.signs.length ? 'warn' : 'ok') : 'none'}" title="${N.fmtDate(x.d)}"><small>${N.DAYS_S[N.fromKey(x.d).getDay()]}</small><b>${N.fromKey(x.d).getDate()}</b><span>${x.c ? (x.c.thrill === false ? '⛔' : x.c.signs.length ? '⚠️' : '✓') : '·'}</span></div>`).join('')}</div>
-          <p class="hint">✓ normal · ⚠️ signe observé · ⛔ pas de frémissement · · non contrôlé</p>
+          <div class="cal">${days.map((x) => `<div class="cal-d ${x.c ? (bad(x.c) ? 'bad' : x.c.signs.length ? 'warn' : 'ok') : 'none'}" title="${N.fmtDate(x.d)}"><small>${N.DAYS_S[N.fromKey(x.d).getDay()]}</small><b>${N.fromKey(x.d).getDate()}</b><span>${x.c ? (bad(x.c) ? '⛔' : x.c.signs.length ? '⚠️' : '✓') : '·'}</span></div>`).join('')}</div>
+          <p class="hint">✓ normal · ⚠️ signe observé · ⛔ fièvre ou pas de frémissement · · non contrôlé</p>
         </section>
-        <section class="card wide"><h2>Règles de protection</h2><ul class="rules">${rules.map((r) => `<li>${r}</li>`).join('')}</ul>
+        <section class="card wide"><h2>Règles de protection</h2>
+          ${kt ? `<h3>Cathéter</h3><ul class="rules">${ktRules.map((r) => `<li>${r}</li>`).join('')}</ul>` : ''}
+          ${fav ? `<h3>Fistule</h3><ul class="rules">${favRules.map((r) => `<li>${r}</li>`).join('')}</ul>` : ''}
+          ${p.accessType === 'dp' ? `<ul class="rules">${dpRules.map((r) => `<li>${r}</li>`).join('')}</ul>` : ''}
+          ${fav ? '<p class="hint"><b>Comment sentir le frémissement ?</b> Posez à plat 2 ou 3 doigts sur la fistule : vous devez sentir une vibration continue, comme un ronronnement.</p>' : ''}
           <a class="btn danger block" href="#/urgence">En cas de problème : page Urgence</a></section>
       </div>`;
     },
@@ -336,14 +360,16 @@
   function medicalCard() {
     const s = S(), p = s.profile;
     const type = { hd: 'Hémodialyse', hdd: 'Hémodialyse à domicile', dp: 'Dialyse péritonéale' }[p.dialysisType];
-    const acc = { fav: 'Fistule artério-veineuse', pontage: 'Pontage artério-veineux', kt: 'Cathéter central', dp: 'Cathéter de DP' }[p.accessType];
+    const acc = { fav: 'Fistule artério-veineuse', pontage: 'Pontage artério-veineux', kt: 'Cathéter de dialyse', kt_fav: 'Cathéter de dialyse + fistule en maturation', dp: 'Cathéter de DP' }[p.accessType];
+    const kt = N.hasCatheter(), fav = N.hasFistula();
     return `<div class="idcard">
       <div class="idcard-head">🩺 CARTE MÉDICALE · PATIENT DIALYSÉ</div>
       <p class="idcard-name">${e(p.name || 'Nom non renseigné')}${p.birthYear ? ` <small>né(e) en ${e(p.birthYear)}</small>` : ''}</p>
       <dl>
         <dt>Traitement</dt><dd>${e(type)}${N.isHD() && p.days.length ? ' · ' + p.days.map((d) => N.DAYS_S[d]).join(', ') : ''}</dd>
-        <dt>Abord</dt><dd>${e(acc)}${(p.accessType === 'fav' || p.accessType === 'pontage') ? ` · bras ${e(p.accessArm)}` : ''}</dd>
-        ${(p.accessType === 'fav' || p.accessType === 'pontage') ? `<dt class="warn-dt">⚠️</dt><dd class="warn-dd">Ni tension, ni prise de sang, ni perfusion sur le bras ${e(p.accessArm)}</dd>` : ''}
+        <dt>Abord</dt><dd>${e(acc)}${kt && p.catheterSite ? ` · cathéter ${e(p.catheterSite)}` : ''}${fav ? ` · fistule bras ${e(p.accessArm)}` : ''}</dd>
+        ${kt ? `<dt class="warn-dt">⚠️</dt><dd class="warn-dd">Cathéter réservé à la dialyse : ne pas l'utiliser pour perfusion ou prise de sang, ne pas retirer le pansement. Fièvre = risque d'infection du cathéter.</dd>` : ''}
+        ${fav ? `<dt class="warn-dt">⚠️</dt><dd class="warn-dd">Ni tension, ni prise de sang, ni perfusion sur le bras ${e(p.accessArm)}</dd>` : ''}
         ${p.dryWeight ? `<dt>Poids sec</dt><dd>${e(p.dryWeight)} kg</dd>` : ''}
         ${p.bloodGroup ? `<dt>Groupe sanguin</dt><dd>${e(p.bloodGroup)}</dd>` : ''}
         <dt>Allergies</dt><dd>${e(p.allergies || 'aucune connue')}</dd>
@@ -363,14 +389,17 @@
         <section class="card wide emergency">
           <h2>Appeler</h2>
           <div class="call-grid">
-            <a class="btn danger big" href="tel:${e(st.emergencyNumber)}">📞 SAMU · ${e(st.emergencyNumber)}</a>
-            <a class="btn danger big" href="tel:${e(st.euNumber)}">📞 Urgences · ${e(st.euNumber)}</a>
-            ${p.centrePhone ? `<a class="btn primary big" href="tel:${e(p.centrePhone)}">🏥 ${e(p.centreName || 'Mon centre de dialyse')}</a>` : '<a class="btn ghost big" href="#/parametres">🏥 Ajouter le n° de mon centre</a>'}
-            ${p.contactPhone ? `<a class="btn soft big" href="tel:${e(p.contactPhone)}">👤 ${e(p.contactName || 'Mon proche')}</a>` : ''}
+            ${st.emergencyNumber ? `<a class="btn danger big" href="tel:${e(st.emergencyNumber)}">📞 ${e(N.region().emergencyLabel)} · ${e(st.emergencyNumber)}</a>` : ''}
+            ${st.ambulanceNumber ? `<a class="btn danger big" href="tel:${e(st.ambulanceNumber)}">🚑 Ambulance · ${e(st.ambulanceNumber)}</a>` : ''}
+            ${st.euNumber ? `<a class="btn danger big" href="tel:${e(st.euNumber)}">📞 ${e(N.region().euLabel)} · ${e(st.euNumber)}</a>` : ''}
+            ${!st.emergencyNumber && !st.euNumber && !st.ambulanceNumber ? '<a class="btn ghost big" href="#/parametres">➕ Ajouter les numéros d\'urgence</a>' : ''}
+            ${p.centrePhone ? `<a class="btn primary big" href="tel:${e(p.centrePhone)}">🏥 ${e(p.centreName || 'Mon centre de dialyse')} · ${e(p.centrePhone)}</a>` : '<a class="btn ghost big" href="#/parametres">🏥 Ajouter le n° de mon centre</a>'}
+            ${p.contactPhone ? `<a class="btn soft big" href="tel:${e(p.contactPhone)}">👤 ${e(p.contactName || 'Mon proche')} · ${e(p.contactPhone)}</a>` : ''}
           </div>
+          ${N.region().numbersHint ? `<p class="hint">${e(N.region().numbersHint)}</p>` : ''}
         </section>
         <section class="card wide"><h2>Signes qui doivent vous faire réagir</h2>
-          <ul class="signs">${D.emergencySigns.map((x) => `<li class="${x.lvl}"><b>${e(x.t)}</b><span>${e(x.a)}</span></li>`).join('')}</ul></section>
+          <ul class="signs">${D.emergencySigns.filter((x) => (N.hasCatheter() || !x.t.startsWith('Cathéter')) && (N.hasFistula() || !/fistule/i.test(x.t)) && (!N.isHD() || !x.t.startsWith('Dialyse péritonéale'))).map((x) => `<li class="${x.lvl}"><b>${e(x.t)}</b><span>${e(x.a)}</span></li>`).join('')}</ul></section>
         <section class="card wide"><header class="card-head"><h2>Ma carte médicale</h2><button class="btn soft" id="full-card">⤢ Plein écran</button></header>${medicalCard()}
           <p class="hint">Montrez cette carte aux secours ou à tout soignant. Complétez-la dans <a href="#/parametres">Paramètres</a>.</p></section>
       </div>`;
@@ -398,18 +427,18 @@
   V.voyage = {
     title: 'Voyager',
     render() {
-      return `<div class="cards"><section class="card wide"><h2>✈️ Préparer un séjour</h2><p>Partir en vacances est possible en dialyse : il faut simplement s'organiser tôt.</p>${checklist('voyage', D.travelChecklist)}
+      return `<div class="cards"><section class="card wide"><h2>✈️ Préparer un séjour</h2><p>Partir en vacances est possible en dialyse : il faut simplement s'organiser tôt.</p>${checklist('voyage-' + S().settings.country, N.region().travelChecklist)}
         <button class="btn ghost" id="reset-cl">Recommencer la liste</button></section>
-        <section class="card tip-card"><h2>💡 Pendant le séjour</h2><ul><li>La chaleur donne soif : restez à l'ombre, brumisateur et glaçons.</li><li>Attention aux spécialités locales riches en sel ou en potassium (fruits tropicaux, fruits secs).</li><li>Gardez vos médicaments en bagage à main, avec l'ordonnance.</li><li>Gardez la carte médicale de l'application accessible.</li></ul></section></div>`;
+        <section class="card tip-card"><h2>💡 Pendant le séjour</h2><ul><li>La chaleur donne soif : restez à l'ombre, utilisez un brumisateur et des glaçons.</li><li>Attention aux spécialités locales riches en sel ou en potassium (poisson séché, kitoza, fruits tropicaux, eau de coco).</li><li>Cathéter : protégez le pansement de la poussière, de la sueur et de l'eau.</li><li>Gardez vos médicaments en bagage à main, avec l'ordonnance.</li><li>Gardez la carte médicale de l'application accessible.</li></ul></section></div>`;
     },
-    mount(root, rerender) { bindChecklist(root, rerender); root.querySelector('#reset-cl').addEventListener('click', () => { S().checklists.voyage = {}; N.save(); rerender(); }); }
+    mount(root, rerender) { bindChecklist(root, rerender); root.querySelector('#reset-cl').addEventListener('click', () => { S().checklists['voyage-' + S().settings.country] = {}; N.save(); rerender(); }); }
   };
   V.demarches = {
     title: 'Démarches & soutien',
     render() {
-      return `<div class="cards"><section class="card wide"><h2>📋 Démarches utiles</h2><p class="hint">Repères pour la France : demandez à l'assistante sociale de votre centre ce qui s'applique dans votre pays et à votre situation.</p>${checklist('admin', D.adminChecklist)}</section>
-        <section class="card"><h2>🤝 Soutien</h2><ul class="rows">${D.associations.map((a) => `<li><span class="grow"><b>${e(a.n)}</b><br><span class="muted">${e(a.d)}</span></span></li>`).join('')}</ul></section>
-        <section class="card tip-card"><h2>💬 Vous n'êtes pas seul(e)</h2><p>Fatigue, tristesse, colère ou découragement sont des réactions normales face à une maladie chronique. En parler aide : à un proche, à l'équipe soignante, au psychologue du centre ou à d'autres patients.</p><p>Si vous avez des idées noires, appelez sans attendre un numéro d'écoute ou le ${e(S().settings.emergencyNumber)}.</p></section></div>`;
+      return `<div class="cards"><section class="card wide"><h2>📋 Démarches utiles</h2><p class="hint">Repères pour : <b>${e(N.region().name)}</b> (modifiable dans Paramètres). Demandez à l'assistante sociale de l'hôpital ce qui s'applique à votre situation.</p>${checklist('admin-' + S().settings.country, N.region().adminChecklist)}</section>
+        <section class="card"><h2>🤝 Soutien</h2><ul class="rows">${N.region().associations.map((a) => `<li><span class="grow"><b>${e(a.n)}</b><br><span class="muted">${e(a.d)}</span></span></li>`).join('')}</ul></section>
+        <section class="card tip-card"><h2>💬 Vous n'êtes pas seul(e)</h2><p>Fatigue, tristesse, colère ou découragement sont des réactions normales face à une maladie chronique. En parler aide : à un proche, à l'équipe soignante, au psychologue du centre ou à d'autres patients.</p><p>Si vous avez des idées noires, parlez-en sans attendre à un proche, à votre médecin, ou appelez les urgences${S().settings.emergencyNumber ? ' (' + e(S().settings.emergencyNumber) + ')' : ''}.</p></section></div>`;
     },
     mount(root, rerender) { bindChecklist(root, rerender); }
   };
@@ -438,7 +467,9 @@
       const inc = {}; sessIn.forEach((x) => (x.incidents || []).forEach((i) => { inc[i] = (inc[i] || 0) + 1; }));
       const sym = {}; s.journal.filter((j) => j.ts >= from).forEach((j) => j.symptoms.forEach((x) => { sym[x] = (sym[x] || 0) + 1; }));
       const jj = s.journal.filter((j) => j.ts >= from);
-      const accIssues = s.access.filter((a) => a.date >= fromK && (a.thrill === false || a.signs.length));
+      const accIssues = s.access.filter((a) => a.date >= fromK && (a.thrill === false || a.signs.length || (a.temp != null && a.temp >= 38)));
+      const fevers = s.access.filter((a) => a.date >= fromK && a.temp != null && a.temp >= 38).length;
+      const spent = N.sum(s.expenses.filter((x) => x.date >= fromK), 'amount');
       const adh = N.adherence(Math.min(reportDays, 90));
       const top = (o) => Object.entries(o).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${e(k)} (${v})`).join(', ') || 'aucun';
       return `<div class="no-print card wide"><div class="btn-row"><label>Période <select id="rp-days"><option value="30" ${reportDays === 30 ? 'selected' : ''}>30 jours</option><option value="90" ${reportDays === 90 ? 'selected' : ''}>90 jours</option></select></label>
@@ -458,7 +489,10 @@
         <h3>Ressenti et symptômes</h3>
         <p>Énergie moyenne : <b>${jj.filter((j) => j.energy).length ? N.fmt(avg(jj.filter((j) => j.energy).map((j) => j.energy)), 1) + '/5' : '—'}</b> · Moral moyen : <b>${jj.filter((j) => j.mood).length ? N.fmt(avg(jj.filter((j) => j.mood).map((j) => j.mood)), 1) + '/5' : '—'}</b> · Démangeaisons : <b>${jj.filter((j) => j.itch).length ? N.fmt(avg(jj.filter((j) => j.itch).map((j) => j.itch)), 1) + '/5' : '—'}</b></p>
         <p>Symptômes signalés : ${top(sym)}</p>
-        <h3>Abord vasculaire</h3><p>${accIssues.length ? accIssues.map((a) => `${N.fmtDate(a.date)} : ${a.thrill === false ? 'absence de frémissement' : ''} ${a.signs.map(e).join(', ')}`).join(' ; ') : 'Aucun problème signalé.'}</p>
+        <h3>Abord vasculaire</h3>
+        <p>${e({ fav: 'Fistule', pontage: 'Pontage', kt: 'Cathéter', kt_fav: 'Cathéter + fistule en maturation', dp: 'Cathéter de DP' }[p.accessType] || '')}${N.hasCatheter() && p.catheterSite ? ' · ' + e(p.catheterSite) : ''}${N.hasCatheter() && p.catheterDate ? ', posé le ' + N.fmtDate(p.catheterDate) : ''}${N.hasCatheter() ? ' · épisodes de fièvre ≥ 38 °C : <b>' + fevers + '</b>' : ''}</p>
+        <p>${accIssues.length ? accIssues.map((a) => `${N.fmtDate(a.date)} : ${a.temp != null && a.temp >= 38 ? 'fièvre ' + N.fmt(a.temp, 1) + ' °C, ' : ''}${a.thrill === false ? 'absence de frémissement, ' : ''}${a.signs.map(e).join(', ')}`).join(' ; ') : 'Aucun problème signalé.'}</p>
+        ${spent ? `<h3>Dépenses de santé déclarées</h3><p>${N.money(spent)} sur la période.</p>` : ''}
         <h3>Questions pour la consultation</h3>
         <p>${s.appts.filter((a) => a.ts > Date.now() && a.notes).map((a) => e(a.notes)).join('<br>') || '<span class="muted">…………………………………………………………………………</span>'}</p>
         <p class="hint">Données déclarées par le patient via NéphroCompagnon. Elles ne remplacent pas le dossier médical.</p>
@@ -470,16 +504,69 @@
     }
   };
 
+  // ================= DÉPENSES =================
+  let expMonth = null;
+  V.depenses = {
+    title: 'Dépenses',
+    render() {
+      const s = S(), p = s.profile;
+      const m = expMonth || N.today().slice(0, 7);
+      const list = s.expenses.filter((x) => x.date.slice(0, 7) === m).sort((a, b) => (a.date < b.date ? 1 : -1));
+      const total = N.sum(list, 'amount');
+      const byCat = {}; list.forEach((x) => { byCat[x.cat] = (byCat[x.cat] || 0) + x.amount; });
+      const cats = Object.entries(byCat).sort((a, b) => b[1] - a[1]);
+      const months = [];
+      for (let i = 5; i >= 0; i--) { const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() - i); const k = N.dkey(d).slice(0, 7); months.push({ label: d.toLocaleDateString('fr-FR', { month: 'short' }), value: N.sum(s.expenses.filter((x) => x.date.slice(0, 7) === k), 'amount') }); }
+      const perWeek = N.isHD() ? p.days.length : 0, cost = N.num(p.sessionCost);
+      const monthLbl = N.fromKey(m + '-01').toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' });
+      return `<div class="day-nav"><button class="icon-btn" data-m="-1" aria-label="Mois précédent">‹</button><b>${e(monthLbl)}</b><button class="icon-btn" data-m="1" aria-label="Mois suivant" ${m === N.today().slice(0, 7) ? 'disabled' : ''}>›</button></div>
+      <div class="cards">
+        <section class="card"><header class="card-head"><h2>Total du mois</h2><button class="btn primary" id="add-exp">＋ Dépense</button></header>
+          <p class="big-num">${N.money(total)}</p>
+          ${cats.length ? cats.map(([c, v]) => `<div class="meter info"><div class="meter-top"><span>${e(c)}</span><span><b>${N.money(v)}</b></span></div><div class="meter-track"><div class="meter-fill" style="width:${(v / total) * 100}%"></div></div></div>`).join('') : '<p class="empty">Aucune dépense ce mois-ci.</p>'}
+        </section>
+        <section class="card"><h2>Prévoir le budget</h2>
+          ${cost && perWeek ? `<p>${perWeek} séance(s) par semaine × ${N.money(cost)} ≈ <b>${N.money(cost * perWeek * 52 / 12)}</b> par mois pour les séances seules, sans les médicaments, les analyses ni le transport.</p>` : '<p class="hint">Indiquez le coût d\'une séance dans Paramètres pour estimer le budget mensuel.</p>'}
+          <h3>6 derniers mois</h3>${N.barsChart(months, 0, { title: 'Dépenses des 6 derniers mois' })}
+          <p class="hint">Parlez de vos difficultés à l'assistante sociale de l'hôpital : des aides ou des tarifs sociaux existent parfois. Ne réduisez jamais vos séances sans avis médical.</p>
+        </section>
+        <section class="card wide"><h2>Détail</h2>
+          ${list.length ? `<ul class="rows">${list.map((x) => `<li><span class="muted">${N.fmtDate(x.date, { day: 'numeric', month: 'short' })}</span><span class="grow">${e(x.cat)}${x.note ? ` <span class="muted">· ${e(x.note)}</span>` : ''}</span><b>${N.money(x.amount)}</b><button class="icon-btn" data-delexp="${x.id}" aria-label="Supprimer la dépense ${e(x.cat)}">🗑️</button></li>`).join('')}</ul>` : '<p class="empty">Rien d\'enregistré.</p>'}
+          <p class="hint">Gardez aussi les reçus papier : ils peuvent être demandés par l'employeur, l'assurance ou l'assistante sociale.</p>
+        </section></div>`;
+    },
+    mount(root, rerender) {
+      root.addEventListener('click', (ev) => {
+        const t = ev.target;
+        const mb = t.closest('[data-m]'); if (mb) { const d = N.fromKey((expMonth || N.today().slice(0, 7)) + '-01'); d.setMonth(d.getMonth() + (+mb.dataset.m)); const k = N.dkey(d).slice(0, 7); expMonth = k >= N.today().slice(0, 7) ? null : k; rerender(); return; }
+        const del = t.closest('[data-delexp]'); if (del) { S().expenses = S().expenses.filter((x) => x.id !== del.dataset.delexp); N.save(); rerender(); return; }
+        if (t.closest('#add-exp')) {
+          N.modal('Nouvelle dépense', `<div class="grid2"><label>Date<input type="date" name="date" value="${N.today()}" required></label>
+            <label>Catégorie<select name="cat">${D.expenseCats.map((c) => `<option>${e(c)}</option>`).join('')}</select></label>
+            <label>Montant (${e(N.region().currency || '')})<input name="amount" inputmode="numeric" required></label>
+            <label>Note<input name="note" placeholder="ex. taxi, pharmacie…"></label></div>`, {
+            onSubmit(d) {
+              const amount = N.num(String(d.amount).replace(/\s/g, ''));
+              if (!(amount > 0)) { N.toast('Indiquez un montant.', 'warn'); return false; }
+              S().expenses.push({ id: N.uid(), date: d.date || N.today(), cat: d.cat, amount, note: d.note }); N.save(); rerender(); N.toast('Dépense enregistrée', 'ok');
+            }
+          });
+        }
+      });
+    }
+  };
+
   // ================= PLUS =================
   V.plus = {
     title: 'Plus',
     render() {
       const items = [
         ['#/seances', '🏥', N.isHD() ? 'Mes séances' : 'Mes échanges DP', 'Poids, tension, incidents'],
-        ['#/acces', '✋', 'Mon abord', 'Fistule, cathéter, contrôle'],
+        ['#/acces', N.hasCatheter() ? '🩹' : '✋', 'Mon abord', N.hasCatheter() ? 'Cathéter : pansement, température' : 'Fistule : contrôle, protection'],
         ['#/analyses', '🧪', 'Analyses', 'Potassium, phosphore, Hb…'],
         ['#/suivi', '📈', 'Mon suivi', 'Poids, tension, ressenti'],
         ['#/rdv', '📅', 'Rendez-vous', 'Consultations, agenda'],
+        ['#/depenses', '💰', 'Dépenses', 'Séances, médicaments, transport'],
         ['#/rapport', '🖨️', 'Rapport médecin', 'Synthèse imprimable'],
         ['#/apprendre', '📚', 'Comprendre', 'Fiches pratiques'],
         ['#/voyage', '✈️', 'Voyager', 'Dialyse de vacances'],
@@ -495,6 +582,8 @@
   function profileFields(p, st) {
     const sel = (name, opts, val) => `<select name="${name}">${opts.map(([v, l]) => `<option value="${v}" ${String(val) === String(v) ? 'selected' : ''}>${l}</option>`).join('')}</select>`;
     return `
+      <fieldset class="fs"><legend>Pays</legend><div class="grid2">
+        <label>Je suis soigné(e) à / en${sel('country', Object.entries(D.regions).map(([k, r]) => [k, r.name]), st.country)}</label></div></fieldset>
       <fieldset class="fs"><legend>Moi</legend><div class="grid2">
         <label>Prénom<input name="name" value="${e(p.name)}" autocomplete="given-name"></label>
         <label>Année de naissance<input name="birthYear" inputmode="numeric" value="${e(p.birthYear)}"></label>
@@ -504,11 +593,16 @@
         <label>Autres maladies<input name="conditions" value="${e(p.conditions)}" placeholder="ex. diabète, HTA"></label></div></fieldset>
       <fieldset class="fs"><legend>Ma dialyse</legend><div class="grid2">
         <label>Type${sel('dialysisType', [['hd', 'Hémodialyse en centre'], ['hdd', 'Hémodialyse à domicile'], ['dp', 'Dialyse péritonéale']], p.dialysisType)}</label>
-        <label>Abord${sel('accessType', [['fav', 'Fistule artério-veineuse'], ['pontage', 'Pontage (prothèse)'], ['kt', 'Cathéter central'], ['dp', 'Cathéter de DP']], p.accessType)}</label>
+        <label>Abord${sel('accessType', [['fav', 'Fistule artério-veineuse'], ['pontage', 'Pontage (prothèse)'], ['kt', 'Cathéter de dialyse'], ['kt_fav', 'Cathéter + fistule en maturation'], ['dp', 'Cathéter de DP']], p.accessType)}</label>
         <label>Bras de la fistule${sel('accessArm', [['gauche', 'Gauche'], ['droit', 'Droit']], p.accessArm)}</label>
+        <label>Emplacement du cathéter${sel('catheterSite', ['jugulaire droite', 'jugulaire gauche', 'sous-clavier droit', 'sous-clavier gauche', 'fémoral droit', 'fémoral gauche'].map((x) => [x, x.charAt(0).toUpperCase() + x.slice(1)]), p.catheterSite)}</label>
+        <label>Type de cathéter${sel('catheterTunnel', [['tunnelise', 'Tunnélisé (longue durée)'], ['non', 'Non tunnélisé (provisoire)'], ['nsp', 'Je ne sais pas']], p.catheterTunnel)}</label>
+        <label>Date de pose du cathéter<input type="date" name="catheterDate" value="${e(p.catheterDate)}"></label>
+        <label>Date de création de la fistule<input type="date" name="fistulaDate" value="${e(p.fistulaDate)}"></label>
         <label>Heure des séances<input type="time" name="sessionTime" value="${e(p.sessionTime)}"></label>
         <label>Durée d'une séance (min)<input name="sessionDuration" inputmode="numeric" value="${e(p.sessionDuration)}"></label>
-        <label>Poids sec (kg)<input name="dryWeight" inputmode="decimal" value="${e(p.dryWeight)}"></label></div>
+        <label>Poids sec (kg)<input name="dryWeight" inputmode="decimal" value="${e(p.dryWeight)}"></label>
+        <label>Coût d'une séance (${e((D.regions[st.country] || D.regions.XX).currency || 'montant')})<input name="sessionCost" inputmode="numeric" value="${e(p.sessionCost)}" placeholder="facultatif"></label></div>
         <fieldset><legend>Jours de séance</legend><div class="chips-check">${[1, 2, 3, 4, 5, 6, 0].map((d) => `<label class="chip-check"><input type="checkbox" name="days" value="${d}" ${p.days.includes(d) ? 'checked' : ''}><span>${N.DAYS[d]}</span></label>`).join('')}</div></fieldset></fieldset>
       <fieldset class="fs"><legend>Mes limites (fixées avec l'équipe)</legend>
         <p class="hint">Repère pour la limite hydrique : 500 ml + vos urines sur 24 h. Demandez vos valeurs à votre néphrologue ou à la diététicienne.</p><div class="grid2">
@@ -527,16 +621,24 @@
         <label>Téléphone du néphrologue<input type="tel" name="nephroPhone" value="${e(p.nephroPhone)}"></label>
         <label>Proche à prévenir<input name="contactName" value="${e(p.contactName)}"></label>
         <label>Téléphone du proche<input type="tel" name="contactPhone" value="${e(p.contactPhone)}"></label>
-        <label>N° d'urgence médicale<input type="tel" name="emergencyNumber" value="${e(st.emergencyNumber)}"></label>
-        <label>N° d'urgence général<input type="tel" name="euNumber" value="${e(st.euNumber)}"></label></div></fieldset>`;
+        <label>Urgences de l'hôpital le plus proche<input type="tel" name="emergencyNumber" value="${e(st.emergencyNumber)}"></label>
+        <label>Ambulance<input type="tel" name="ambulanceNumber" value="${e(st.ambulanceNumber)}"></label>
+        <label>Police / secours<input type="tel" name="euNumber" value="${e(st.euNumber)}"></label></div>
+        <p class="hint">${e((D.regions[st.country] || D.regions.XX).numbersHint || '')}</p></fieldset>`;
   }
   function readProfile(d) {
     const s = S(), p = s.profile;
-    ['name', 'birthYear', 'bloodGroup', 'transplant', 'allergies', 'conditions', 'dialysisType', 'accessType', 'accessArm', 'sessionTime', 'centreName', 'centrePhone', 'nephroName', 'nephroPhone', 'contactName', 'contactPhone'].forEach((k) => { if (k in d) p[k] = String(d[k]).trim(); });
-    ['sessionDuration', 'dryWeight', 'residualUrine', 'fluidLimit', 'kLimit', 'pLimit', 'naLimit', 'proteinTarget', 'weightGainAlert'].forEach((k) => { if (k in d) { const n = N.num(d[k]); p[k] = n == null ? '' : n; } });
+    ['name', 'birthYear', 'bloodGroup', 'transplant', 'allergies', 'conditions', 'dialysisType', 'accessType', 'accessArm', 'catheterSite', 'catheterTunnel', 'catheterDate', 'fistulaDate', 'sessionTime', 'centreName', 'centrePhone', 'nephroName', 'nephroPhone', 'contactName', 'contactPhone'].forEach((k) => { if (k in d) p[k] = String(d[k]).trim(); });
+    ['sessionDuration', 'sessionCost', 'dryWeight', 'residualUrine', 'fluidLimit', 'kLimit', 'pLimit', 'naLimit', 'proteinTarget', 'weightGainAlert'].forEach((k) => { if (k in d) { const n = N.num(d[k]); p[k] = n == null ? '' : n; } });
     p.days = [].concat(d.days || []).map(Number);
-    if (d.emergencyNumber) s.settings.emergencyNumber = d.emergencyNumber.trim();
-    if (d.euNumber) s.settings.euNumber = d.euNumber.trim();
+    if (d.country && d.country !== s.settings.country && D.regions[d.country]) {
+      const r = D.regions[d.country], old = D.regions[s.settings.country] || {};
+      s.settings.country = d.country;
+      // Remplace les numéros par défaut de l'ancien pays par ceux du nouveau, sans toucher aux numéros saisis
+      if (d.emergencyNumber === (old.emergencyNumber || '')) d.emergencyNumber = r.emergencyNumber;
+      if (d.euNumber === (old.euNumber || '')) d.euNumber = r.euNumber;
+    }
+    ['emergencyNumber', 'euNumber', 'ambulanceNumber'].forEach((k) => { if (k in d) s.settings[k] = String(d[k]).trim(); });
     if (d.containers) { const c = d.containers.split(/[,;\s]+/).map(Number).filter((x) => x > 0 && x < 2000).slice(0, 6); if (c.length) s.settings.containers = c; }
     if (!N.num(p.fluidLimit)) p.fluidLimit = 500 + (N.num(p.residualUrine) || 0);
   }
@@ -634,9 +736,11 @@
   A.loadDemo = function () {
     const s = N.defaults();
     const rnd = (a, b) => a + Math.random() * (b - a);
-    Object.assign(s.profile, { name: 'Hery', birthYear: '1962', dialysisType: 'hd', days: [1, 3, 5], sessionTime: '08:00', sessionDuration: 240, dryWeight: 68, residualUrine: 250, fluidLimit: 750,
-      accessType: 'fav', accessArm: 'gauche', bloodGroup: 'O+', allergies: 'Pénicilline', conditions: 'Hypertension, diabète de type 2', centreName: 'Centre de dialyse', centrePhone: '0100000000',
-      nephroName: 'Dr Rakoto', nephroPhone: '0100000001', contactName: 'Voahangy (épouse)', contactPhone: '0600000000', transplant: 'bilan' });
+    Object.assign(s.profile, { name: 'Hery', birthYear: '1962', dialysisType: 'hd', days: [1, 3, 5], sessionTime: '07:00', sessionDuration: 240, dryWeight: 68, residualUrine: 250, fluidLimit: 750,
+      accessType: 'kt_fav', accessArm: 'gauche', catheterSite: 'jugulaire droite', catheterTunnel: 'non', catheterDate: N.dkey(Date.now() - 38 * N.DAY), fistulaDate: N.dkey(Date.now() - 30 * N.DAY), sessionCost: 250000,
+      bloodGroup: 'O+', allergies: 'Pénicilline', conditions: 'Hypertension, diabète de type 2', centreName: 'Centre de dialyse (exemple)', centrePhone: '0340000000',
+      nephroName: 'Dr Rakoto (exemple)', nephroPhone: '0340000001', contactName: 'Voahangy (épouse)', contactPhone: '0330000000', transplant: 'non' });
+    s.settings.country = 'MG';
     s.onboarded = true;
     s.meds = [
       { id: 'm1', name: 'Carbonate de sevelamer', dose: '800 mg', category: 'Chélateur du phosphore', times: ['08:00', '12:30', '19:30'], when: 'all', withMeals: true, stock: 64, perDose: 1, note: '' },
@@ -652,7 +756,8 @@
       if (i > 0) {
         s.vitals.push({ id: N.uid(), ts: new Date(d.getFullYear(), d.getMonth(), d.getDate(), 7, 15).getTime(), weight: +(post + rnd(0.6, 1.6)).toFixed(1), sys: Math.round(rnd(128, 152)), dia: Math.round(rnd(72, 88)), pulse: Math.round(rnd(68, 84)) });
         [150, 200, 150, 30, 150].slice(0, 3 + Math.floor(rnd(0, 3))).forEach((ml, j) => s.fluids.push({ id: N.uid(), ts: d.getTime() - (5 - j) * 3 * 3600000, ml, label: 'Verre' }));
-        s.access.push({ id: N.uid(), date: k, ts: d.getTime(), thrill: true, signs: i === 12 ? ['Rougeur'] : [], note: '' });
+        const tp = i === 12 ? 37.9 : +rnd(36.4, 37.2).toFixed(1);
+        s.access.push({ id: N.uid(), date: k, ts: d.getTime(), thrill: true, temp: tp, dressing: i === 9 ? 'mouillé' : 'ok', signs: i === 12 ? ['Rougeur autour du cathéter'] : i === 9 ? ['Pansement mouillé'] : [], note: '' });
         const log = s.medLog[k] = {};
         s.meds.forEach((m) => { if (m.paused || (m.when === 'nondialysis' && dd)) return; m.times.forEach((t) => { if (Math.random() > 0.08) log[m.id + '@' + t] = d.getTime(); }); });
         if (i % 2 === 0) s.journal.push({ id: N.uid(), ts: d.getTime() - 2 * 3600000, energy: Math.round(rnd(2, 4.4)), mood: Math.round(rnd(2.6, 4.6)), sleep: Math.round(rnd(2, 4.4)), itch: Math.round(rnd(1, 3.4)), symptoms: Math.random() > 0.6 ? ['Crampes'] : [], note: '' });
@@ -660,7 +765,9 @@
       if (dd && i > 0) {
         const pre = +(post + rnd(1.5, 3.1) + (d.getDay() === 1 ? 0.6 : 0)).toFixed(1);
         post = +(68 + rnd(-0.2, 0.5)).toFixed(1);
-        s.sessions.push({ id: N.uid(), date: k, time: '08:00', duration: 240, weightPre: pre, weightPost: post, bpPreS: Math.round(rnd(135, 160)), bpPreD: Math.round(rnd(75, 90)), bpPostS: Math.round(rnd(112, 130)), bpPostD: Math.round(rnd(65, 78)), incidents: Math.random() > 0.75 ? ['Crampes'] : [], note: '' });
+        s.expenses.push({ id: N.uid(), date: k, cat: 'Séance de dialyse', amount: 250000, note: '' });
+        if (d.getDay() === 1) s.expenses.push({ id: N.uid(), date: k, cat: 'Transport', amount: 60000, note: 'Taxi aller-retour de la semaine' });
+        s.sessions.push({ id: N.uid(), date: k, time: '07:00', duration: 240, weightPre: pre, weightPost: post, bpPreS: Math.round(rnd(135, 160)), bpPreD: Math.round(rnd(75, 90)), bpPostS: Math.round(rnd(112, 130)), bpPostD: Math.round(rnd(65, 78)), incidents: Math.random() > 0.75 ? ['Crampes'] : [], note: '' });
       }
     }
     const t = new Date(); const tk = N.dkey(t);
@@ -672,7 +779,8 @@
     [[90, { k: 5.9, p: 2.1, ca: 2.2, pth: 610, hb: 10.1, ferritine: 260, alb: 36, ktv: 1.3, bic: 21 }], [60, { k: 5.6, p: 1.95, ca: 2.25, pth: 540, hb: 10.6, ferritine: 310, alb: 37, ktv: 1.35, bic: 22 }], [30, { k: 5.3, p: 1.7, ca: 2.3, pth: 480, hb: 11, ferritine: 350, alb: 38, ktv: 1.42, bic: 23 }], [3, { k: 5.7, p: 1.62, ca: 2.28, pth: 450, hb: 11.2, ferritine: 380, alb: 38, ktv: 1.4, bic: 23, crp: 3 }]]
       .forEach(([ago, values]) => s.labs.push({ id: N.uid(), date: N.dkey(Date.now() - ago * N.DAY), values }));
     s.appts.push({ id: N.uid(), ts: new Date(t.getFullYear(), t.getMonth(), t.getDate() + 5, 10, 30).getTime(), title: 'Consultation néphrologue', place: 'Hôpital, service de néphrologie', notes: 'Demander si je peux reprendre la marche quotidienne. Crampes en fin de séance.' });
-    s.appts.push({ id: N.uid(), ts: new Date(t.getFullYear(), t.getMonth(), t.getDate() + 12, 14, 0).getTime(), title: 'Bilan pré-greffe : cardiologue', place: '', notes: '' });
+    s.appts.push({ id: N.uid(), ts: new Date(t.getFullYear(), t.getMonth(), t.getDate() + 12, 14, 0).getTime(), title: 'Chirurgien vasculaire : contrôle de la fistule', place: '', notes: 'Demander quand le cathéter pourra être retiré.' });
+    [[25, 'Médicaments', 180000, 'Pharmacie'], [18, 'Analyses', 95000, 'Bilan mensuel'], [10, 'EPO / injections', 120000, ''], [4, 'Matériel / pansements', 30000, '']].forEach(([ago, cat, amount, note]) => s.expenses.push({ id: N.uid(), date: N.dkey(Date.now() - ago * N.DAY), cat, amount, note }));
     N.replace(s);
     A.applySettings();
   };

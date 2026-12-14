@@ -105,3 +105,29 @@ Application destinée aux personnes atteintes d'insuffisance rénale chronique a
 - Application web progressive (HTML, CSS, JavaScript sans dépendance) : installable sur Android, iPhone et ordinateur, sans magasin d'applications.
 - Hors ligne grâce à un service worker ; données dans le `localStorage` de l'appareil.
 - Aucun traceur, aucune requête externe.
+
+---
+
+## 4. Adaptation à Madagascar
+
+| Réalité locale | Réponse dans l'application |
+|---|---|
+| Dialyse payée en grande partie par le patient (de 200 000 Ar à environ 1 000 000 Ar la séance selon l'établissement, d'après la presse en 2026) | Rubrique **Dépenses** en ariary : coût par séance, total du mois, répartition, budget mensuel estimé, ajout automatique du coût à chaque séance notée |
+| Beaucoup de patients ne font que 2 séances par semaine faute de moyens | Avertissement adapté (restrictions plus strictes), fiche « Le coût de la dialyse et les séances manquées » |
+| Peu de centres, surtout dans les grandes villes ; numéros d'urgence variables | Pas de numéro imposé : le patient enregistre ceux de l'hôpital, de l'ambulance et de son centre. Les conseils d'urgence ne citent plus de numéros français |
+| Alimentation à base de riz, brèdes, manioc, fruits tropicaux | Catégorie **Cuisine malgache** (vary, vary sosoa, ranon'ampango, romazava, ravitoto, brèdes, kitoza, poisson séché, voanjobory, eau de coco…) et fruits tropicaux, avec conseils de blanchiment |
+| Recours fréquent aux tambavy et aux remèdes traditionnels | Fiche de mise en garde (potassium, toxicité, compte comme boisson) |
+| Délestages, chaleur | Fiche sur la conservation de l'EPO (réfrigérateur, glacière) |
+| Pas d'ALD ni de MDPH | Démarches propres au pays : assistante sociale, tarifs sociaux, fonds d'équité, assurance de l'employeur, mutuelle, reçus, transport, relais familial |
+| Choix du pays | Madagascar par défaut, France ou autre pays disponibles dans les Paramètres |
+
+## 5. Patients porteurs d'un cathéter
+
+Beaucoup de patients commencent la dialyse en urgence avec un cathéter, parfois pendant que leur fistule mûrit. L'application prend en charge :
+- les abords **« Cathéter »** et **« Cathéter + fistule en maturation »** (les deux contrôles sont alors combinés) ;
+- l'emplacement (jugulaire, sous-clavier, fémoral), le type (tunnélisé ou non), la date de pose, avec une alerte si un cathéter provisoire reste en place plus de 3 semaines ;
+- le **contrôle quotidien** : température, état du pansement (propre, mouillé, décollé, taché), signes (rougeur, pus, frissons, cathéter qui a bougé, gonflement) ;
+- une **alerte d'urgence** en cas de fièvre à 38 °C ou plus, de frissons, de saignement ou de cathéter qui a bougé ;
+- la courbe de température, des règles adaptées à l'emplacement (cou ou aine), le suivi de la maturation de la fistule ;
+- une carte médicale qui précise : « cathéter réservé à la dialyse, ne pas retirer le pansement » ;
+- des incidents de séance propres au cathéter, et les épisodes de fièvre dans le rapport médecin.
