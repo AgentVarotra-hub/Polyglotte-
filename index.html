@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="description" content="NéphroCompagnon : l'application des personnes dialysées. Boissons, alimentation, médicaments, fistule, analyses et urgences.">
+  <meta name="theme-color" content="#0b6e7a">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="NéphroCompagnon">
+  <title>NéphroCompagnon</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/icon.svg">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <a class="skip" href="#view">Aller au contenu</a>
+  <header class="topbar">
+    <button id="back" class="icon-btn" aria-label="Retour" hidden>‹</button>
+    <p id="page-title" class="topbar-title">NéphroCompagnon</p>
+    <a href="#/urgence" class="sos" aria-label="Urgence : numéros et carte médicale">SOS</a>
+  </header>
+  <main id="view" class="view" tabindex="-1"></main>
+  <nav id="tabbar" class="tabbar" aria-label="Navigation principale"></nav>
+  <dialog id="modal" aria-modal="true"></dialog>
+  <div id="toasts" class="toasts" aria-live="polite"></div>
+  <noscript><p class="noscript">Activez JavaScript pour utiliser NéphroCompagnon.</p></noscript>
+  <script src="js/data.js"></script>
+  <script src="js/core.js"></script>
+  <script src="js/views-daily.js"></script>
+  <script src="js/views-care.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

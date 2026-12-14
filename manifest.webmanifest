@@ -1,0 +1,14 @@
+{
+  "name": "NéphroCompagnon",
+  "short_name": "Néphro",
+  "description": "Assistant au quotidien pour les personnes dialysées",
+  "lang": "fr",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f4f8f9",
+  "theme_color": "#0b6e7a",
+  "icons": [
+    { "src": "icons/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}
