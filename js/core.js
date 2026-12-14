@@ -263,10 +263,11 @@ window.NC = (function () {
   }
 
   // ---------- Notifications et rappels ----------
-  const notified = new Set(JSON.parse(sessionStorage.getItem('nc-notified') || '[]'));
+  let notified;
+  try { notified = new Set(JSON.parse(sessionStorage.getItem('nc-notified') || '[]')); } catch (e) { notified = new Set(); }
   function notify(id, title, body) {
     if (notified.has(id)) return;
-    notified.add(id); sessionStorage.setItem('nc-notified', JSON.stringify([...notified]));
+    notified.add(id); try { sessionStorage.setItem('nc-notified', JSON.stringify([...notified])); } catch (e) { /* stockage indisponible */ }
     toast(title + (body ? ' — ' + body : ''), 'info');
     if (state.settings.notif && 'Notification' in window && Notification.permission === 'granted') {
       const opts = { body, icon: 'icons/icon.svg', badge: 'icons/icon.svg', tag: id };
