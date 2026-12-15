@@ -1,5 +1,5 @@
 /* Service worker : fonctionnement hors ligne (cache d'abord, puis mise à jour en arrière-plan). */
-const CACHE = 'nephrocompagnon-v3';
+const CACHE = 'nephrocompagnon-v4';
 const ASSETS = ['./', './index.html', './styles.css', './manifest.webmanifest', './icons/icon.svg',
   './js/data.js', './js/i18n-mg.js', './js/core.js', './js/views-daily.js', './js/views-care.js', './js/app.js'];
 

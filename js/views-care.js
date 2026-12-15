@@ -10,22 +10,22 @@
     if (!N.isHD()) return A.openExchange(after);
     const p = S().profile, x = existing || {};
     const inc = x.incidents || [];
-    N.modal(existing ? 'Modifier la séance' : 'Ma séance de dialyse', `
+    N.modal(existing ? 'Modifier la séance' : N.t('Ma séance de dialyse'), `
       <div class="grid2">
-        <label>Date<input type="date" name="date" value="${e(x.date || N.today())}" required></label>
-        <label>Heure de début<input type="time" name="time" value="${e(x.time || p.sessionTime || '08:00')}"></label>
-        <label>Poids avant (kg)<input name="weightPre" inputmode="decimal" value="${e(x.weightPre ?? '')}"></label>
-        <label>Poids après (kg)<input name="weightPost" inputmode="decimal" value="${e(x.weightPost ?? '')}"></label>
-        <label>Tension avant<span class="pair"><input name="bpPreS" inputmode="numeric" placeholder="sys" value="${e(x.bpPreS ?? '')}" aria-label="Systolique avant"><input name="bpPreD" inputmode="numeric" placeholder="dia" value="${e(x.bpPreD ?? '')}" aria-label="Diastolique avant"></span></label>
-        <label>Tension après<span class="pair"><input name="bpPostS" inputmode="numeric" placeholder="sys" value="${e(x.bpPostS ?? '')}" aria-label="Systolique après"><input name="bpPostD" inputmode="numeric" placeholder="dia" value="${e(x.bpPostD ?? '')}" aria-label="Diastolique après"></span></label>
-        <label>Durée (min)<input name="duration" inputmode="numeric" value="${e(x.duration ?? p.sessionDuration ?? 240)}"></label>
-        <label>Kt/V (si connu)<input name="ktv" inputmode="decimal" value="${e(x.ktv ?? '')}"></label>
+        <label>${N.t('Date')}<input type="date" name="date" value="${e(x.date || N.today())}" required></label>
+        <label>${N.t('Heure de début')}<input type="time" name="time" value="${e(x.time || p.sessionTime || '08:00')}"></label>
+        <label>${N.t('Poids avant (kg)')}<input name="weightPre" inputmode="decimal" value="${e(x.weightPre ?? '')}"></label>
+        <label>${N.t('Poids après (kg)')}<input name="weightPost" inputmode="decimal" value="${e(x.weightPost ?? '')}"></label>
+        <label>${N.t('Tension avant')}<span class="pair"><input name="bpPreS" inputmode="numeric" placeholder="sys" value="${e(x.bpPreS ?? '')}" aria-label="Systolique avant"><input name="bpPreD" inputmode="numeric" placeholder="dia" value="${e(x.bpPreD ?? '')}" aria-label="Diastolique avant"></span></label>
+        <label>${N.t('Tension après')}<span class="pair"><input name="bpPostS" inputmode="numeric" placeholder="sys" value="${e(x.bpPostS ?? '')}" aria-label="Systolique après"><input name="bpPostD" inputmode="numeric" placeholder="dia" value="${e(x.bpPostD ?? '')}" aria-label="Diastolique après"></span></label>
+        <label>${N.t('Durée (min)')}<input name="duration" inputmode="numeric" value="${e(x.duration ?? p.sessionDuration ?? 240)}"></label>
+        <label>${N.t('Kt/V (si connu)')}<input name="ktv" inputmode="decimal" value="${e(x.ktv ?? '')}"></label>
       </div>
-      <fieldset><legend>Incidents pendant ou après la séance</legend><div class="chips-check">
-        ${D.sessionIncidents.map((s) => `<label class="chip-check"><input type="checkbox" name="incidents" value="${e(s)}" ${inc.includes(s) ? 'checked' : ''}><span>${e(s)}</span></label>`).join('')}</div></fieldset>
-      <label>Note<textarea name="note" rows="2">${e(x.note || '')}</textarea></label>
-      ${!existing ? `<div class="grid2"><label>Coût de la séance<input name="cost" inputmode="numeric" value="${e(p.sessionCost || '')}" placeholder="facultatif"></label>
-      <label class="check-line"><input type="checkbox" name="addCost" ${p.sessionCost ? 'checked' : ''}> Ajouter aux dépenses</label></div>` : ''}`, {
+      <fieldset><legend>${N.t('Incidents pendant ou après la séance')}</legend><div class="chips-check">
+        ${D.sessionIncidents.map((s) => `<label class="chip-check"><input type="checkbox" name="incidents" value="${e(s)}" ${inc.includes(s) ? 'checked' : ''}><span>${e(N.t(s))}</span></label>`).join('')}</div></fieldset>
+      <label>${N.t('Note')}<textarea name="note" rows="2">${e(x.note || '')}</textarea></label>
+      ${!existing ? `<div class="grid2"><label>${N.t('Coût de la séance')}<input name="cost" inputmode="numeric" value="${e(p.sessionCost || '')}" placeholder="facultatif"></label>
+      <label class="check-line"><input type="checkbox" name="addCost" ${p.sessionCost ? 'checked' : ''}> ${N.t('Ajouter aux dépenses')}</label></div>` : ''}`, {
       noAutofocus: true,
       extra: existing ? '<button type="button" class="btn ghost danger-txt" id="del-sess">Supprimer</button>' : '',
       onOpen(dlg) { const b = dlg.querySelector('#del-sess'); if (b) b.addEventListener('click', () => { dlg.close(); S().sessions = S().sessions.filter((s) => s.id !== x.id); N.save(); after && after(); }); },
@@ -37,7 +37,7 @@
         N.save();
         const dw = N.num(p.dryWeight);
         if (rec.weightPost != null && dw && rec.weightPost - dw > 1) N.toast(`Poids de fin de séance supérieur de ${N.fmt(rec.weightPost - dw, 1)} kg à votre poids sec : parlez-en à l'équipe.`, 'warn');
-        else N.toast('Séance enregistrée', 'ok');
+        else N.toast(N.t('Séance enregistrée'), 'ok');
         after && after();
       }
     });
@@ -446,8 +446,8 @@
   V.apprendre = {
     title: 'Comprendre',
     render() {
-      return `<div class="cards"><section class="card wide"><h2>📚 Comprendre pour mieux vivre</h2><p class="muted">Des fiches simples pour mieux comprendre la maladie et le traitement. Elles ne remplacent pas les conseils de votre équipe.</p>
-        <div class="accordion">${D.learn.map((x, i) => `<details ${i === 0 ? 'open' : ''}><summary><span aria-hidden="true">${x.icon}</span> ${e(x.t)}</summary><div class="acc-body">${x.b}</div></details>`).join('')}</div></section></div>`;
+      return `<div class="cards"><section class="card wide"><h2>${N.t('📚 Comprendre pour mieux vivre')}</h2><p class="muted">${N.isMg() ? e(N.t('LEARN_SUB')) : 'Des fiches simples pour mieux comprendre la maladie et le traitement. Elles ne remplacent pas les conseils de votre équipe.'}</p>
+        <div class="accordion">${D.learn.map((x, i) => { const m = N.isMg() && window.NC_MG_LEARN[x.t]; return `<details ${i === 0 ? 'open' : ''}><summary><span aria-hidden="true">${x.icon}</span> ${e(m ? m[0] : x.t)}${N.isMg() && !m ? ' <small class="muted">(frantsay)</small>' : ''}</summary><div class="acc-body">${m ? m[1] : x.b}</div></details>`; }).join('')}</div></section></div>`;
     }
   };
 

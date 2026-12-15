@@ -34,11 +34,25 @@ Pour l'installer sur un téléphone, hébergez le dossier sur un serveur HTTPS (
 
 Au premier lancement, le bouton **« Découvrir avec des données d'exemple »** remplit l'application avec un mois de données fictives.
 
+## Mise en ligne (GitHub Pages)
+L'application est faite de fichiers statiques : elle peut être servie directement par GitHub Pages, gratuitement et en HTTPS, ce qui permet de l'installer sur un téléphone avec le mode hors ligne.
+
+1. Sur GitHub : **Settings → Pages → Build and deployment → Source : Deploy from a branch**.
+2. Choisir la branche qui contient l'application et le dossier `/ (root)`, puis **Save**.
+3. Après une ou deux minutes, l'adresse s'affiche (de la forme `https://<compte>.github.io/<dépôt>/`).
+4. Sur le téléphone : ouvrir l'adresse dans Chrome (Android) ou Safari (iPhone), puis **« Ajouter à l'écran d'accueil »**.
+
+Le fichier `.nojekyll` indique à GitHub de servir les fichiers tels quels. Les données de chaque patient restent sur son propre téléphone : rien n'est envoyé au serveur.
+
+## Langues
+Français et malgache (choix sur l'écran de bienvenue ou dans Paramètres). La traduction malgache (`js/i18n-mg.js`) couvre la navigation, l'accueil, les boissons, les médicaments du jour, les formulaires de mesure, de ressenti et de séance, le contrôle du cathéter et de la fistule, la page Urgence et 12 des 17 fiches « Comprendre ». Tout texte non traduit s'affiche en français. **À faire relire par un soignant malgachophone.**
+
 ## Structure
 ```
 index.html            coquille de l'application
 styles.css            styles (clair, sombre, contraste élevé, impression)
-js/data.js            aliments, analyses, fiches, listes de contrôle
+js/data.js            aliments, analyses, fiches, listes de contrôle, pays
+js/i18n-mg.js         traduction malgache
 js/core.js            stockage, calculs médicaux, composants, graphiques, rappels
 js/views-daily.js     accueil, boissons, repas, traitements
 js/views-care.js      séances, abord, analyses, suivi, rendez-vous, urgence, rapport, paramètres

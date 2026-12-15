@@ -45,21 +45,21 @@ window.NCA = window.NCA || {};
 
   A.openVitals = function (after) {
     const lw = N.latestWeight();
-    N.modal('Nouvelle mesure', `
+    N.modal(N.t('Nouvelle mesure'), `
       <div class="grid2">
-        <label>Date et heure<input type="datetime-local" name="ts" value="${N.nowLocalInput()}" required></label>
-        <label>Poids (kg)<input name="weight" inputmode="decimal" placeholder="${lw ? N.fmt(lw.w, 1) : 'ex. 68,5'}"></label>
-        <label>Tension systolique<input name="sys" inputmode="numeric" placeholder="ex. 135"></label>
-        <label>Tension diastolique<input name="dia" inputmode="numeric" placeholder="ex. 80"></label>
-        <label>Pouls (/min)<input name="pulse" inputmode="numeric"></label>
-        <label>Glycémie (g/L)<input name="gly" inputmode="decimal" placeholder="si diabète"></label>
+        <label>${N.t('Date et heure')}<input type="datetime-local" name="ts" value="${N.nowLocalInput()}" required></label>
+        <label>${N.t('Poids (kg)')}<input name="weight" inputmode="decimal" placeholder="${lw ? N.fmt(lw.w, 1) : 'ex. 68,5'}"></label>
+        <label>${N.t('Tension systolique')}<input name="sys" inputmode="numeric" placeholder="ex. 135"></label>
+        <label>${N.t('Tension diastolique')}<input name="dia" inputmode="numeric" placeholder="ex. 80"></label>
+        <label>${N.t('Pouls (/min)')}<input name="pulse" inputmode="numeric"></label>
+        <label>${N.t('Glycémie (g/L)')}<input name="gly" inputmode="decimal" placeholder="${N.t('si diabète')}"></label>
         <label>${N.t('Température (°C)')}<input name="temp" inputmode="decimal"></label>
       </div>
-      <p class="hint">Prenez la tension sur le bras <b>sans</b> fistule, après 5 minutes de repos. Pesez-vous le matin, avec les mêmes vêtements.</p>`, {
+      <p class="hint">${N.isMg() ? N.t('VITALS_HINT') : 'Prenez la tension sur le bras <b>sans</b> fistule, après 5 minutes de repos. Pesez-vous le matin, avec les mêmes vêtements.'}</p>`, {
       onSubmit(d) {
         const v = { id: N.uid(), ts: new Date(d.ts).getTime() || Date.now() };
         ['weight', 'sys', 'dia', 'pulse', 'gly', 'temp'].forEach((k) => { const n = N.num(d[k]); if (n != null) v[k] = n; });
-        if (Object.keys(v).length <= 2) { N.toast('Saisissez au moins une valeur.', 'warn'); return false; }
+        if (Object.keys(v).length <= 2) { N.toast(N.t('Saisissez au moins une valeur.'), 'warn'); return false; }
         S().vitals.push(v); N.save();
         const msgs = [];
         if (v.sys >= 180 || v.dia >= 110) msgs.push('Tension très élevée : reposez-vous 15 min et reprenez-la. Si elle reste élevée avec maux de tête ou troubles visuels, appelez le 15.');
@@ -69,7 +69,7 @@ window.NCA = window.NCA || {};
         if (v.gly != null && v.gly < 0.7) msgs.push('Hypoglycémie : prenez 15 g de sucre (3 morceaux) et recontrôlez dans 15 min.');
         const g = N.interdialyticGain();
         if (v.weight != null && g && g.gain > N.gainThreshold()) msgs.push(`Prise de poids de ${N.fmt(g.gain, 1)} kg depuis la dernière séance : réduisez les boissons et le sel.`);
-        N.toast(msgs.length ? msgs.join(' ') : 'Mesure enregistrée', msgs.length ? 'warn' : 'ok');
+        N.toast(msgs.length ? msgs.join(' ') : N.t('Mesure enregistrée'), msgs.length ? 'warn' : 'ok');
         after && after();
       }
     });
@@ -132,23 +132,24 @@ window.NCA = window.NCA || {};
     const scale = (name, label, lo, hi) => `<fieldset class="scale"><legend>${label}</legend><div class="scale-row">
       ${[1, 2, 3, 4, 5].map((i) => `<label><input type="radio" name="${name}" value="${i}"><span>${i}</span></label>`).join('')}</div>
       <div class="scale-legend"><span>${lo}</span><span>${hi}</span></div></fieldset>`;
-    N.modal('Comment allez-vous ?', `
-      ${scale('energy', 'Énergie', 'Épuisé(e)', 'En forme')}
-      ${scale('mood', 'Moral', 'Très bas', 'Très bon')}
-      ${scale('sleep', 'Sommeil', 'Très mauvais', 'Très bon')}
-      ${scale('itch', 'Démangeaisons', 'Aucune', 'Insupportables')}
-      <fieldset><legend>Symptômes</legend><div class="chips-check">
-        ${D.symptoms.map((s) => `<label class="chip-check"><input type="checkbox" name="symptoms" value="${e(s)}"><span>${e(s)}</span></label>`).join('')}
+    const tt = N.t;
+    N.modal(tt('Comment allez-vous ?'), `
+      ${scale('energy', tt('Énergie'), tt('Épuisé(e)'), tt('En forme'))}
+      ${scale('mood', tt('Moral'), tt('Très bas'), tt('Très bon'))}
+      ${scale('sleep', tt('Sommeil'), tt('Très mauvais'), tt('Très bon'))}
+      ${scale('itch', tt('Démangeaisons'), tt('Aucune'), tt('Insupportables'))}
+      <fieldset><legend>${N.t('Symptômes')}</legend><div class="chips-check">
+        ${D.symptoms.map((s) => `<label class="chip-check"><input type="checkbox" name="symptoms" value="${e(s)}"><span>${e(N.t(s))}</span></label>`).join('')}
       </div></fieldset>
-      <label>Note libre<textarea name="note" rows="2" placeholder="Ce que vous voulez dire à l'équipe…"></textarea></label>`, {
+      <label>${N.t('Note libre')}<textarea name="note" rows="2" placeholder="${N.t('Ce que vous voulez dire à l\'équipe…')}"></textarea></label>`, {
       noAutofocus: true,
       onSubmit(d) {
         const j = { id: N.uid(), ts: Date.now(), symptoms: [].concat(d.symptoms || []), note: d.note || '' };
         ['energy', 'mood', 'sleep', 'itch'].forEach((k) => { if (d[k]) j[k] = +d[k]; });
         S().journal.push(j); N.save();
         if (j.symptoms.includes('Essoufflement') || j.symptoms.includes('Palpitations') || j.symptoms.includes('Faiblesse musculaire')) {
-          N.toast('Essoufflement, palpitations ou faiblesse musculaire peuvent être des signes d\'urgence : consultez la page Urgence.', 'danger');
-        } else N.toast('Journal enregistré', 'ok');
+          N.toast(N.t('Essoufflement, palpitations ou faiblesse musculaire peuvent être des signes d\'urgence : consultez la page Urgence.'), 'danger');
+        } else N.toast(N.t('Journal enregistré'), 'ok');
         after && after();
       }
     });
