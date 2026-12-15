@@ -387,20 +387,21 @@
       const s = S(), p = s.profile, st = s.settings;
       return `<div class="cards">
         <section class="card wide emergency">
-          <h2>Appeler</h2>
+          <h2>${N.t('Appeler')}</h2>
           <div class="call-grid">
-            ${st.emergencyNumber ? `<a class="btn danger big" href="tel:${e(st.emergencyNumber)}">📞 ${e(N.region().emergencyLabel)} · ${e(st.emergencyNumber)}</a>` : ''}
-            ${st.ambulanceNumber ? `<a class="btn danger big" href="tel:${e(st.ambulanceNumber)}">🚑 Ambulance · ${e(st.ambulanceNumber)}</a>` : ''}
-            ${st.euNumber ? `<a class="btn danger big" href="tel:${e(st.euNumber)}">📞 ${e(N.region().euLabel)} · ${e(st.euNumber)}</a>` : ''}
-            ${!st.emergencyNumber && !st.euNumber && !st.ambulanceNumber ? '<a class="btn ghost big" href="#/parametres">➕ Ajouter les numéros d\'urgence</a>' : ''}
-            ${p.centrePhone ? `<a class="btn primary big" href="tel:${e(p.centrePhone)}">🏥 ${e(p.centreName || 'Mon centre de dialyse')} · ${e(p.centrePhone)}</a>` : '<a class="btn ghost big" href="#/parametres">🏥 Ajouter le n° de mon centre</a>'}
-            ${p.contactPhone ? `<a class="btn soft big" href="tel:${e(p.contactPhone)}">👤 ${e(p.contactName || 'Mon proche')} · ${e(p.contactPhone)}</a>` : ''}
+            ${st.emergencyNumber ? `<a class="btn danger big" href="tel:${e(st.emergencyNumber)}">📞 ${e(N.isMg() ? 'Vonjy maika' : N.region().emergencyLabel)} · ${e(st.emergencyNumber)}</a>` : ''}
+            ${st.ambulanceNumber ? `<a class="btn danger big" href="tel:${e(st.ambulanceNumber)}">🚑 ${N.t('Ambulance')} · ${e(st.ambulanceNumber)}</a>` : ''}
+            ${st.euNumber ? `<a class="btn danger big" href="tel:${e(st.euNumber)}">📞 ${e(N.isMg() ? 'Polisy / vonjy' : N.region().euLabel)} · ${e(st.euNumber)}</a>` : ''}
+            ${!st.emergencyNumber && !st.euNumber && !st.ambulanceNumber ? `<a class="btn ghost big" href="#/parametres">➕ ${N.t('Ajouter les numéros d\'urgence')}</a>` : ''}
+            ${p.centrePhone ? `<a class="btn primary big" href="tel:${e(p.centrePhone)}">🏥 ${e(p.centreName || N.t('Mon centre de dialyse'))} · ${e(p.centrePhone)}</a>` : `<a class="btn ghost big" href="#/parametres">🏥 ${N.t('Ajouter le n° de mon centre')}</a>`}
+            ${p.contactPhone ? `<a class="btn soft big" href="tel:${e(p.contactPhone)}">👤 ${e(p.contactName || N.t('Mon proche'))} · ${e(p.contactPhone)}</a>` : ''}
           </div>
-          ${N.region().numbersHint ? `<p class="hint">${e(N.region().numbersHint)}</p>` : ''}
+          ${N.region().numbersHint ? `<p class="hint">${e(N.isMg() ? 'Samy hafa isaky ny tanàna ny laharana maika eto Madagasikara. Soraty ny an\'ny vonjy maika eny amin\'ny hopitaly akaiky indrindra, ny fiara mpitondra marary ary ny ivon-toerana dialyse, ary hamarino amin\'ny mpitsabo.' : N.region().numbersHint)}</p>` : ''}
         </section>
-        <section class="card wide"><h2>Signes qui doivent vous faire réagir</h2>
-          <ul class="signs">${D.emergencySigns.filter((x) => (N.hasCatheter() || !x.t.startsWith('Cathéter')) && (N.hasFistula() || !/fistule/i.test(x.t)) && (!N.isHD() || !x.t.startsWith('Dialyse péritonéale'))).map((x) => `<li class="${x.lvl}"><b>${e(x.t)}</b><span>${e(x.a)}</span></li>`).join('')}</ul></section>
-        <section class="card wide"><header class="card-head"><h2>Ma carte médicale</h2><button class="btn soft" id="full-card">⤢ Plein écran</button></header>${medicalCard()}
+        <section class="card wide"><h2>${N.t('Signes qui doivent vous faire réagir')}</h2>
+          <ul class="signs">${D.emergencySigns.filter((x) => (N.hasCatheter() || !x.t.startsWith('Cathéter')) && (N.hasFistula() || !/fistule/i.test(x.t)) && (!N.isHD() || !x.t.startsWith('Dialyse péritonéale'))).map((x) => { const m = N.isMg() && window.NC_MG_SIGNS[x.t]; return `<li class="${x.lvl}"><b>${e(m ? m[0] : x.t)}</b><span>${e(m ? m[1] : x.a)}</span></li>`; }).join('')}</ul></section>
+        <section class="card wide"><header class="card-head"><h2>${N.t('Ma carte médicale')}</h2><button class="btn soft" id="full-card">${N.t('⤢ Plein écran')}</button></header>${medicalCard()}
+          ${N.isMg() ? `<p class="hint">${e(N.t('CARTE_NOTE'))}</p>` : ''}
           <p class="hint">Montrez cette carte aux secours ou à tout soignant. Complétez-la dans <a href="#/parametres">Paramètres</a>.</p></section>
       </div>`;
     },
@@ -574,7 +575,7 @@
         ['#/urgence', '🚑', 'Urgence', 'Numéros, carte médicale'],
         ['#/parametres', '⚙️', 'Paramètres', 'Profil, limites, données']
       ];
-      return `<nav class="menu-grid" aria-label="Toutes les rubriques">${items.map(([h, i, t, d]) => `<a href="${h}" class="menu-item ${h === '#/urgence' ? 'danger' : ''}"><span class="mi-ico" aria-hidden="true">${i}</span><span><b>${t}</b><small>${d}</small></span></a>`).join('')}</nav>`;
+      return `<nav class="menu-grid" aria-label="Toutes les rubriques">${items.map(([h, i, t0, d0]) => { const t = N.t(t0), d = N.t(d0); return `<a href="${h}" class="menu-item ${h === '#/urgence' ? 'danger' : ''}"><span class="mi-ico" aria-hidden="true">${i}</span><span><b>${t}</b><small>${d}</small></span></a>`; }).join('')}</nav>`;
     }
   };
 
@@ -654,6 +655,9 @@
       const notifState = !('Notification' in window) ? 'non disponibles sur cet appareil' : Notification.permission === 'granted' ? (st.notif ? 'activées' : 'autorisées mais désactivées') : Notification.permission === 'denied' ? 'bloquées dans le navigateur' : 'non activées';
       return `<div class="cards">
         <section class="card wide"><h2>Affichage</h2>
+          <p><b>Langue / Fiteny</b></p>
+          <div class="seg lang-seg" role="group" aria-label="Langue / Fiteny">${[['fr', 'Français'], ['mg', 'Malagasy']].map(([v, l]) => `<button class="seg-b ${st.lang === v ? 'on' : ''}" data-lang="${v}" aria-pressed="${st.lang === v}">${l}</button>`).join('')}</div>
+          <p class="hint">En malgache : accueil, boissons, médicaments du jour, contrôle de l'abord et urgences. Les fiches détaillées et le rapport restent en français ; la carte médicale aussi, pour les soignants.</p>
           <div class="seg" role="group" aria-label="Taille du texte">${[[1, 'A', 'Normal'], [1.15, 'A+', 'Grand'], [1.3, 'A++', 'Très grand'], [1.5, 'A+++', 'Maximum']].map(([v, l, t]) => `<button class="seg-b ${st.fontScale === v ? 'on' : ''}" data-fs="${v}" aria-pressed="${st.fontScale === v}" title="${t}">${l}<small>${t}</small></button>`).join('')}</div>
           <label class="check-line"><input type="checkbox" id="hc" ${st.contrast ? 'checked' : ''}> Contraste élevé</label>
           <label class="check-line"><input type="checkbox" id="liq" ${st.countLiquidFoods ? 'checked' : ''}> Compter automatiquement les aliments liquides dans les boissons</label>
@@ -672,6 +676,7 @@
     },
     mount(root, rerender) {
       const s = S();
+      root.querySelectorAll('[data-lang]').forEach((b) => b.addEventListener('click', () => { s.settings.lang = b.dataset.lang; N.save(); rerender(); }));
       root.querySelectorAll('[data-fs]').forEach((b) => b.addEventListener('click', () => { s.settings.fontScale = +b.dataset.fs; N.save(); A.applySettings(); rerender(); }));
       root.querySelector('#hc').addEventListener('change', (ev) => { s.settings.contrast = ev.target.checked; N.save(); A.applySettings(); });
       root.querySelector('#liq').addEventListener('change', (ev) => { s.settings.countLiquidFoods = ev.target.checked; N.save(); });
@@ -710,16 +715,18 @@
     render() {
       const s = S();
       return `<section class="welcome">
-        <div class="welcome-hero"><img src="icons/icon.svg" alt="" width="72" height="72"><h1>NéphroCompagnon</h1><p class="lead">Votre assistant au quotidien pour vivre mieux avec la dialyse.</p></div>
-        <ul class="features"><li>💧 Suivi des boissons et de la prise de poids</li><li>🍽️ Potassium, phosphore et sel dans vos repas</li><li>💊 Rappels de médicaments et suivi du stock</li><li>✋ Contrôle quotidien de la fistule</li><li>🧪 Analyses, séances et rapport pour le médecin</li><li>🚑 Urgences et carte médicale</li></ul>
-        <p class="alert info"><span>🔒</span><span>Vos données restent sur votre appareil. Rien n'est envoyé sur Internet.</span></p>
+        <div class="welcome-hero"><img src="icons/icon.svg" alt="" width="72" height="72"><h1>NéphroCompagnon</h1><p class="lead">${N.t('Votre assistant au quotidien pour vivre mieux avec la dialyse.')}</p>
+          <div class="seg lang-seg" role="group" aria-label="Langue / Fiteny">${[['fr', 'Français'], ['mg', 'Malagasy']].map(([v, l]) => `<button type="button" class="seg-b ${s.settings.lang === v ? 'on' : ''}" data-lang="${v}" aria-pressed="${s.settings.lang === v}">${l}</button>`).join('')}</div></div>
+        <ul class="features">${['💧 Suivi des boissons et de la prise de poids', '🍽️ Potassium, phosphore et sel dans vos repas', '💊 Rappels de médicaments et suivi du stock', '✋ Contrôle quotidien de la fistule', '🧪 Analyses, séances et rapport pour le médecin', '🚑 Urgences et carte médicale'].map((x) => `<li>${e(N.t(x))}</li>`).join('')}</ul>
+        <p class="alert info"><span>🔒</span><span>${N.t('Vos données restent sur votre appareil. Rien n\'est envoyé sur Internet.')}</span></p>
         <form id="onb" class="card">${profileFields(s.profile, s.settings)}
           <p class="hint">Vous pourrez tout modifier plus tard dans Paramètres. Les limites proposées sont des valeurs courantes : <b>confirmez-les avec votre équipe</b>.</p>
-          <button class="btn primary block big" type="submit">Commencer</button></form>
-        <button class="btn ghost block" id="demo">Découvrir avec des données d'exemple</button>
-        <p class="hint center">Cette application ne remplace pas l'avis médical.</p></section>`;
+          <button class="btn primary block big" type="submit">${N.t('Commencer')}</button></form>
+        <button class="btn ghost block" id="demo">${N.t('Découvrir avec des données d\'exemple')}</button>
+        <p class="hint center">${N.t('Cette application ne remplace pas l\'avis médical.')}</p></section>`;
     },
     mount(root) {
+      root.querySelectorAll('[data-lang]').forEach((b) => b.addEventListener('click', () => { S().settings.lang = b.dataset.lang; N.save(); NCApp.route(); }));
       root.querySelector('#onb').addEventListener('submit', (ev) => {
         ev.preventDefault();
         const fd = new FormData(ev.target), d = {};
@@ -741,6 +748,7 @@
       bloodGroup: 'O+', allergies: 'Pénicilline', conditions: 'Hypertension, diabète de type 2', centreName: 'Centre de dialyse (exemple)', centrePhone: '0340000000',
       nephroName: 'Dr Rakoto (exemple)', nephroPhone: '0340000001', contactName: 'Voahangy (épouse)', contactPhone: '0330000000', transplant: 'non' });
     s.settings.country = 'MG';
+    s.settings.lang = (N.state && N.state.settings.lang) || 'fr';
     s.onboarded = true;
     s.meds = [
       { id: 'm1', name: 'Carbonate de sevelamer', dose: '800 mg', category: 'Chélateur du phosphore', times: ['08:00', '12:30', '19:30'], when: 'all', withMeals: true, stock: 64, perDose: 1, note: '' },

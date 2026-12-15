@@ -1,7 +1,7 @@
 /* Service worker : fonctionnement hors ligne (cache d'abord, puis mise à jour en arrière-plan). */
-const CACHE = 'nephrocompagnon-v2';
+const CACHE = 'nephrocompagnon-v3';
 const ASSETS = ['./', './index.html', './styles.css', './manifest.webmanifest', './icons/icon.svg',
-  './js/data.js', './js/core.js', './js/views-daily.js', './js/views-care.js', './js/app.js'];
+  './js/data.js', './js/i18n-mg.js', './js/core.js', './js/views-daily.js', './js/views-care.js', './js/app.js'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ASSETS)).then(() => self.skipWaiting()));

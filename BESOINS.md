@@ -131,3 +131,6 @@ Beaucoup de patients commencent la dialyse en urgence avec un cathéter, parfois
 - la courbe de température, des règles adaptées à l'emplacement (cou ou aine), le suivi de la maturation de la fistule ;
 - une carte médicale qui précise : « cathéter réservé à la dialyse, ne pas retirer le pansement » ;
 - des incidents de séance propres au cathéter, et les épisodes de fièvre dans le rapport médecin.
+
+## 6. Langue malgache
+Un sélecteur **Français / Malagasy** est proposé dès l'écran de bienvenue et dans les Paramètres. En malgache sont traduits : la navigation, l'accueil et ses alertes, les boissons et les astuces contre la soif, les médicaments du jour, le contrôle du cathéter et de la fistule (y compris les messages d'urgence) et la page Urgence. Les fiches détaillées, le rapport et les écrans de saisie avancés restent en français. La carte médicale reste volontairement en français pour être comprise par tous les soignants. Les réponses enregistrées restent en français, pour que les rapports soient lisibles par l'équipe. **Traduction à faire relire par un soignant malgachophone.**

@@ -13,7 +13,7 @@ window.NC = (function () {
       weightGainAlert: 2.5, accessType: 'fav', accessArm: 'gauche', catheterSite: 'jugulaire droite', catheterTunnel: 'tunnelise', catheterDate: '', fistulaDate: '', sessionCost: '', bloodGroup: '', allergies: '', conditions: '',
       centreName: '', centrePhone: '', nephroName: '', nephroPhone: '', contactName: '', contactPhone: '', transplant: 'non'
     },
-    settings: { country: 'MG', fontScale: 1, contrast: false, notif: false, countLiquidFoods: true, emergencyNumber: '', euNumber: '', ambulanceNumber: '', containers: [30, 150, 200, 330] },
+    settings: { country: 'MG', lang: 'fr', fontScale: 1, contrast: false, notif: false, countLiquidFoods: true, emergencyNumber: '', euNumber: '', ambulanceNumber: '', containers: [30, 150, 200, 330] },
     fluids: [], meals: [], customFoods: [], meds: [], medLog: {}, sessions: [], exchanges: [], vitals: [], journal: [],
     access: [], labs: [], labTargets: {}, appts: [], checklists: {}, expenses: []
   });
@@ -73,6 +73,9 @@ window.NC = (function () {
 
   // ---------- Logique médicale ----------
   const P = () => state.profile;
+  // Traduction : texte français en clé, repli sur le français
+  const t = (s) => (state && state.settings.lang === 'mg' && window.NC_MG && window.NC_MG[s]) || s;
+  const isMg = () => !!(state && state.settings.lang === 'mg');
   const region = () => (window.NC_DATA.regions[state.settings.country] || window.NC_DATA.regions.XX);
   const hasCatheter = () => ['kt', 'kt_fav'].includes(P().accessType);
   const hasFistula = () => ['fav', 'pontage', 'kt_fav'].includes(P().accessType);
@@ -180,11 +183,11 @@ window.NC = (function () {
   function modal(title, body, opts = {}) {
     const dlg = document.getElementById('modal');
     dlg.innerHTML = `<form method="dialog" class="modal-inner" novalidate>
-      <header class="modal-head"><h2>${esc(title)}</h2><button type="button" class="icon-btn" data-close aria-label="Fermer">✕</button></header>
+      <header class="modal-head"><h2>${esc(title)}</h2><button type="button" class="icon-btn" data-close aria-label="${esc(t('Fermer'))}">✕</button></header>
       <div class="modal-body">${body}</div>
       ${opts.noFooter ? '' : `<footer class="modal-foot">
-        ${opts.extra || ''}<button type="button" class="btn ghost" data-close>${esc(opts.cancelLabel || 'Annuler')}</button>
-        <button type="submit" class="btn ${opts.danger ? 'danger' : 'primary'}">${esc(opts.submitLabel || 'Enregistrer')}</button></footer>`}
+        ${opts.extra || ''}<button type="button" class="btn ghost" data-close>${esc(opts.cancelLabel || t('Annuler'))}</button>
+        <button type="submit" class="btn ${opts.danger ? 'danger' : 'primary'}">${esc(opts.submitLabel || t('Enregistrer'))}</button></footer>`}
     </form>`;
     const form = dlg.querySelector('form');
     dlg.querySelectorAll('[data-close]').forEach((b) => b.addEventListener('click', () => dlg.close()));
@@ -308,7 +311,7 @@ window.NC = (function () {
   return {
     load, save, reset, replace, get state() { return state; }, defaults, DAY,
     esc, uid, pad, dkey, today, fromKey, hm, num, fmt, fmtDate, fmtLong, onDay, sum, DAYS, DAYS_S, nowLocalInput,
-    region, hasCatheter, hasFistula, money, daysSince,
+    t, isMg, region, hasCatheter, hasFistula, money, daysSince,
     isHD, isDialysisDay, nextSession, fluidLimit, fluidsOn, nutrientsOn, sessionEnd, sortedSessions, lastPostWeight, latestWeight, interdialyticGain, gainThreshold,
     medsForDay, taken, adherence, labTarget, labStatus, latestLab,
     toast, modal, confirmDlg, download, ring, bar, lineChart, barsChart, notify, checkReminders

@@ -389,3 +389,4 @@ details summary { cursor: pointer; font-weight: 600; padding: .4rem 0; min-heigh
   .view { padding: 0; max-width: none; }
   .report tr.out td { color: #000; }
 }
+.lang-seg { grid-template-columns: repeat(2, 1fr); max-width: 360px; margin: .8rem auto 0; }

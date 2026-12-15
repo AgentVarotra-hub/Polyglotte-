@@ -15,14 +15,17 @@ window.NCApp = (function () {
     if (!s.onboarded) name = 'bienvenue';
     else if (!V[name] || name === 'bienvenue') name = 'accueil';
     const view = V[name];
+    document.getElementById('tabbar').innerHTML = NAV.map(([r, h, i, l]) => `<a href="${h}" data-route="${r}"><span aria-hidden="true">${i}</span>${N.t(l)}</a>`).join('');
+    document.documentElement.lang = N.isMg() ? 'mg' : 'fr';
+    document.getElementById('back').setAttribute('aria-label', N.t('Retour'));
     const main = document.getElementById('view');
     const fresh = main.cloneNode(false);
     main.replaceWith(fresh);
     const rerender = () => { const y = window.scrollY; route(); window.scrollTo(0, y); };
     fresh.innerHTML = view.render();
     if (view.mount) view.mount(fresh, rerender);
-    document.title = (name === 'accueil' ? '' : view.title + ' · ') + 'NéphroCompagnon';
-    document.getElementById('page-title').textContent = name === 'accueil' ? 'NéphroCompagnon' : view.title;
+    document.title = (name === 'accueil' ? '' : N.t(view.title) + ' · ') + 'NéphroCompagnon';
+    document.getElementById('page-title').textContent = name === 'accueil' ? 'NéphroCompagnon' : N.t(view.title);
     document.getElementById('back').hidden = !SUB.includes(name);
     document.body.classList.toggle('onboarding', name === 'bienvenue');
     const active = SUB.includes(name) ? 'plus' : name;
@@ -43,7 +46,7 @@ window.NCApp = (function () {
   function init() {
     N.load();
     A.applySettings();
-    document.getElementById('tabbar').innerHTML = NAV.map(([r, h, i, l]) => `<a href="${h}" data-route="${r}"><span aria-hidden="true">${i}</span>${l}</a>`).join('');
+    
     document.getElementById('back').addEventListener('click', () => { location.hash = '#/plus'; });
     window.addEventListener('hashchange', onHash);
     onHash();
